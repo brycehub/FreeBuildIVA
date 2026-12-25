@@ -14,6 +14,12 @@ namespace FreeBuildIVA.Builder
 		[KSPField]
 		public string pieces = "";
 
+		// For a fish tank: which fish and how big, whose cabin they come from, and the box they swim in, see Fish
+		[KSPField]
+		public string fish = "", fishFrom = "";
+		[KSPField]
+		public Vector3 waterCenter, waterSize;
+
 		public bool IsBorrowed { get { return !string.IsNullOrEmpty(pieces); } }
 
 		public bool IsInside { get { return !string.IsNullOrEmpty(inside); } }

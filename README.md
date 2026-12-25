@@ -26,7 +26,9 @@ With [CKAN](https://github.com/KSP-CKAN/CKAN), install FreeIva and Harmony 2. Mo
 
 Not needed, but FreeBuildIVA does more with them:
 
-- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place. The two lab benches need Near Future Props.
+- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place. The labs, gardens and fish tanks need Near Future Props.
+- [Station Parts Expansion Redux](https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux) with its interiors: centrifuges to furnish, and the fish for the fish tanks
+- [USI Life Support](https://github.com/UmbraSpaceIndustries/USI-LS): the gardens and fish tanks make food
 - [DeepFreeze](https://github.com/linuxgurugamer/DeepFreeze): freezers for the crew, and the Compact Cryopod
 - [MKS](https://github.com/UmbraSpaceIndustries/MKS) or [Extraplanetary Launchpads](https://github.com/taniwha/Extraplanetary-Launchpads): the materials to build equipment in flight
 - [OPT Spaceplane](https://github.com/StoneBlue/OPT_Streamlined): the working elevator and storage room (tested with 3.1.1)
@@ -69,6 +71,8 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 **The parts list fills itself** from whatever mods you have: props, the furniture of every cabin, small ship parts and all flags.
 
 **Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu; the mouse is free until you close it. Anywhere else a right click grabs the mouse to look around, and the next one frees it. Tab does that too, whatever you point at. Get in and out of a freezer with Y, like a seat. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
+
+**Gardens, fish tanks and labs** come in two kinds. The Compact ones stand on the floor. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
 
 **Centrifuges** have two cabins: the ring that spins, and the core in the middle that stands still. In the ring, up is wherever the axle is, and furniture stands flat on the floor below it. You can build while it spins. People sit in the ring; seats in the core are only for show. In flight, unfold it first.
 

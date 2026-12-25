@@ -83,6 +83,14 @@ namespace FreeBuildIVA.Builder
 			isGrabbed = CameraMouseLook.MouseLocked;
 		}
 
+		// FreeIva locks the ship's controls while you walk around, and with those every button that starts or stops something
+		static void AllowButtons()
+		{
+			const ulong buttons = (ulong)(ControlTypes.ACTIONS_SHIP | ControlTypes.TWEAKABLES_FULLONLY | ControlTypes.TWEAKABLES_ANYCONTROL);
+			ulong locks;
+			if (InputLockManager.lockStack.TryGetValue("FreeIVA", out locks) && (locks & buttons) != 0) InputLockManager.SetControlLock((ControlTypes)(locks & ~buttons), "FreeIVA");
+		}
+
 		// The game puts all these menus away while you're inside
 		void KeepOpen()
 		{
@@ -90,6 +98,7 @@ namespace FreeBuildIVA.Builder
 			if (controller == null) return;
 			bool hasOne = false;
 			foreach (UIPartActionWindow window in (List<UIPartActionWindow>)windows.GetValue(controller)) if (window != null && ModuleCabinDevice.IsHidden(window.part)) hasOne = true;
+			if (hasOne) AllowButtons();
 			if (hasOne == (bool)areShown.GetValue(controller) || (!hasOne && !isOurs)) return;
 			areShown.SetValue(controller, isOurs = hasOne);
 		}
@@ -116,6 +125,7 @@ namespace FreeBuildIVA.Builder
 			Part part = Devices.Find(room.Part, item.Device.Id);
 			if (part == null) return false;
 			ModuleCabinDevice.On(part).CheckTransfers();
+			AllowButtons();
 			Devices.OpenMenu(part);
 			KeepOpen();
 			return true;

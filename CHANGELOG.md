@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- New equipment: the Compact Garden, a planter with tomatoes, potatoes and kale under a lamp. With USI Life Support it turns Mulch and Fertilizer into Supplies for a quarter of a kerbal. Needs Near Future Props.
+- New equipment: the Compact Aquaponics, a fish tank with plants on top. The fish really swim around. It makes Supplies for a fifth of a kerbal without Fertilizer, and leaves some over for a garden. Needs Near Future Props and the interiors of Station Parts Expansion Redux.
+- New equipment for 0 G and for spaceplanes: the Wall Garden, the Wall Aquaponics and the Wall Lab. Closed cabinets of about 20 cm deep with handrails, that hang on a wall, a floor or a ceiling.
+- Menus of equipment have all their buttons while you walk around inside, like the ones that start a lab, a recycler or a garden. Before, those were only there while you sat in a seat.
+
 ## 0.9.0
 
 - New equipment: the Corner Lab Bench, an L-shaped lab desk with three quarters of the big Mobile Processing Lab's speed

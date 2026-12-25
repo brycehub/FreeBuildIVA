@@ -28,5 +28,6 @@ rm -rf build
 mkdir -p "$out/Plugins"
 mcs -target:library -optimize+ -warn:4 -nowarn:0649,0414 -nostdlib -noconfig "${refs[@]}" -out:"$out/Plugins/FreeBuildIVA.dll" Source/*.cs Source/Builder/*.cs
 cp GameData/FreeBuildIVA/*.cfg README.md LICENSE "$out/"
+cp -r GameData/FreeBuildIVA/Models "$out/"
 echo "Built FreeBuildIVA $version in $out"
 if command -v zip >/dev/null; then (cd build && zip -qr "FreeBuildIVA-$version.zip" GameData) && echo "and build/FreeBuildIVA-$version.zip"; fi

@@ -107,7 +107,7 @@ namespace FreeBuildIVA.Builder
 				if (resource.resourceName == "ElectricCharge") hasCharge = true; else hasOther = true;
 			}
 			if (kind == null || kind == Storage) kind = hasOther ? Tank : kind ?? (hasCharge ? Battery : null);
-			return kind;
+			return kind ?? (isMadeForCabins ? LifeSupport : null);
 		}
 
 		// What it holds and what it does, in a few words

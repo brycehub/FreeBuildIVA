@@ -50,6 +50,7 @@ namespace FreeBuildIVA.Builder
 				piece.AddComponent<MeshFilter>().sharedMesh = mesh;
 				piece.AddComponent<MeshRenderer>().sharedMaterials = from.sharedMaterials;
 			}
+			Fish.Put(copy, info);
 			return copy;
 		}
 
