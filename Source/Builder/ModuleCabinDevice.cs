@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using FreeIva;
 using UnityEngine;
 
 namespace FreeBuildIVA.Builder
@@ -84,7 +85,11 @@ namespace FreeBuildIVA.Builder
 			if (Time.unscaledTime < lookAgain) return;
 			lookAgain = Time.unscaledTime + 1; // other mods switch pictures on now and then
 			Hide();
-			if (part.CrewCapacity > 0 && HighLogic.LoadedSceneIsFlight) ShowPeople();
+			if (part.CrewCapacity > 0 && HighLogic.LoadedSceneIsFlight)
+			{
+				CheckTransfers();
+				ShowPeople();
+			}
 		}
 
 		// ---- the wind doesn't get in here ----
@@ -149,6 +154,40 @@ namespace FreeBuildIVA.Builder
 			MonoUtilities.RefreshPartContextWindow(part);
 		}
 
+		// The game's own "Transfer Crew" needs a click on another part, and makes all cabins anew, which takes the view away.
+		// So inside there are only our buttons.
+		public void CheckTransfers()
+		{
+			bool isUsable = !DeviceMenu.IsInside;
+			if (part.crewTransferAvailable == isUsable) return;
+			part.crewTransferAvailable = isUsable;
+			part.CheckTransferDialog();
+			MonoUtilities.RefreshPartContextWindow(part);
+		}
+
+		static InternalSeat FreeSeat(Part part)
+		{
+			if (part.internalModel != null) foreach (InternalSeat seat in part.internalModel.seats) if (seat != null && !seat.taken && seat.seatTransform != null) return seat;
+			return null;
+		}
+
+		// While somebody is looking around inside, everything has to stay where it is, so only this one kerbal changes seats.
+		// If it's the player's own, the view goes along.
+		static bool Walk(ProtoCrewMember crew, Part to)
+		{
+			KerbalIvaAddon walker = KerbalIvaAddon.Instance;
+			InternalSeat old = crew.seat, seat = FreeSeat(to);
+			Kerbal kerbal = crew.KerbalRef;
+			if (walker == null || old == null || seat == null || kerbal == null) return false;
+			// FreeIva makes them the size for the new seat on top of the size for the old one
+			Vector3 size = kerbal.transform.localScale, was = old.kerbalScale;
+			if (was.x > 0 && was.y > 0 && was.z > 0) kerbal.transform.localScale = new Vector3(size.x / was.x, size.y / was.y, size.z / was.z);
+			if (CameraManager.Instance.IVACameraActiveKerbal != kerbal) { walker.MoveKerbalToSeat(crew, seat); return true; }
+			walker.TargetedSeat = seat;
+			walker.Buckle();
+			return true;
+		}
+
 		// The same steps as the game's own crew transfer
 		void Send(ProtoCrewMember crew)
 		{
@@ -156,6 +195,11 @@ namespace FreeBuildIVA.Builder
 			bool isOut = part.protoModuleCrew.Contains(crew);
 			Part from = isOut ? part : cabin, to = isOut ? cabin : part;
 			if (cabin == null || !from.protoModuleCrew.Contains(crew) || to.protoModuleCrew.Count + Frozen(to) >= to.CrewCapacity) return;
+			if (DeviceMenu.IsInside)
+			{
+				if (Walk(crew, to)) { ShowPeople(); return; }
+				CameraManager.Instance.SetCameraFlight(); // all cabins are made anew, and the view would be gone with them
+			}
 			from.RemoveCrewmember(crew);
 			to.AddCrewmember(crew);
 			GameEvents.onCrewTransferred.Fire(new GameEvents.HostedFromToAction<ProtoCrewMember, Part>(crew, from, to));

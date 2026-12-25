@@ -17,8 +17,10 @@ namespace FreeBuildIVA.Builder
 			get
 			{
 				if (look != null) return look;
-				Shader shader = Shader.Find("KSP/Alpha/Unlit Transparent") ?? Shader.Find("KSP/Alpha/Translucent");
+				// one with light and shine on it, or it's just a flat patch of blue
+				Shader shader = Shader.Find("KSP/Alpha/Translucent Specular") ?? Shader.Find("KSP/Alpha/Translucent") ?? Shader.Find("KSP/Alpha/Unlit Transparent");
 				look = new Material(shader) { mainTexture = Texture2D.whiteTexture, renderQueue = 3000 };
+				if (look.HasProperty("_Opacity")) look.SetFloat("_Opacity", 1);
 				return look;
 			}
 		}
@@ -46,7 +48,7 @@ namespace FreeBuildIVA.Builder
 				return;
 			}
 			MaterialPropertyBlock block = new MaterialPropertyBlock();
-			block.SetColor("_Color", new Color(0.55f, 0.8f, 1, 0.18f + 0.5f * (float)Device.Done));
+			block.SetColor("_Color", new Color(0.55f, 0.8f, 1, 0.4f + 0.4f * (float)Device.Done));
 			foreach (Renderer renderer in usual.Keys) if (renderer != null) renderer.SetPropertyBlock(block);
 		}
 	}

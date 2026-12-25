@@ -46,6 +46,17 @@ namespace FreeBuildIVA.Builder
 
 		public static bool CanOpen { get { return Session.Current == null && IsWalking && !FlightDriver.Pause && PartHere != null; } }
 
+		// in the cabin the player is in
+		public static bool HasDevices
+		{
+			get
+			{
+				Part part = FreeIva.FreeIva.CurrentPart;
+				if (part != null) foreach (Part child in part.children) if (ModuleCabinDevice.IsHidden(child)) return true;
+				return false;
+			}
+		}
+
 		void Update()
 		{
 			if (Input.GetKeyDown(Settings.OpenKey) && CanOpen && !Typing.IsOn) Open();
@@ -62,15 +73,16 @@ namespace FreeBuildIVA.Builder
 	static class ControlsBox
 	{
 		static string after;
-		static bool isShown;
+		static bool isShown, hasDevices;
 
 		static void Postfix(string displayText)
 		{
 			if (after == null) after = KSP.Localization.Localizer.Format("#FreeIVA_Tutorial_ReturnSeat");
 			if (displayText != after) return;
 			// has to be the same for both rounds a window is drawn in
-			if (Event.current.type == EventType.Layout) isShown = InsideMenu.CanOpen;
+			if (Event.current.type == EventType.Layout) { isShown = InsideMenu.CanOpen; hasDevices = Session.Current == null && InsideMenu.HasDevices; }
 			if (isShown) GuiUtils.label("Edit interior", Settings.OpenKey);
+			if (hasDevices) GuiUtils.label("Equipment menu", "Right Click");
 		}
 	}
 }
