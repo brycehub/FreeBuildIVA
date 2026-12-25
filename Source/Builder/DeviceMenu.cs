@@ -25,33 +25,56 @@ namespace FreeBuildIVA.Builder
 			}
 		}
 
-		bool isDown, isOurs;
+		public static bool MustDraw; // some cabins were hidden
+
+		// before anything is drawn
+		void LateUpdate()
+		{
+			if (!MustDraw) return;
+			MustDraw = false;
+			if (CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA) FreeIva.FreeIva.EnableInternals();
+		}
+
+		bool isDown, isOurs, wasGrabbed, isGrabbed;
 		float since;
 		Vector3 start;
 
-		void Start() { GameEvents.OnIVACameraKerbalChange.Add(OnOtherEyes); }
+		void Start()
+		{
+			Settings.Load();
+			GameEvents.OnIVACameraKerbalChange.Add(OnOtherEyes);
+		}
+
 		void OnDestroy() { GameEvents.OnIVACameraKerbalChange.Remove(OnOtherEyes); }
 
-		// The game only draws the cabin the kerbal is in. From a freezer you look out into the one around it.
-		void OnOtherEyes(Kerbal kerbal) { if (kerbal != null && ModuleCabinDevice.IsHidden(kerbal.InPart)) FreeIva.FreeIva.EnableInternals(); }
+		// The game only draws the cabin the kerbal is in. With open doorways you can see the others too, and from a freezer the
+		// one around it.
+		void OnOtherEyes(Kerbal kerbal)
+		{
+			if (kerbal == null || !IsInside) return;
+			MustDraw = true;
+			if (ModuleCabinDevice.IsHidden(kerbal.InPart)) InAndOut.ShowHint();
+		}
 
 		void Update()
 		{
-			if (!IsInside) { isDown = isOurs = false; return; }
+			if (!IsInside) { isDown = isOurs = false; Freezers.CatchUp(); return; }
 			KeepOpen();
 			if (Session.Current != null || FlightDriver.Pause) { isDown = false; return; }
 			if (Input.GetMouseButtonDown(1))
 			{
 				isDown = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
 				since = Time.unscaledTime;
-				start = Cursor.lockState == CursorLockMode.Locked ? new Vector3(Screen.width / 2f, Screen.height / 2f) : Input.mousePosition;
+				wasGrabbed = isGrabbed;
+				start = wasGrabbed ? new Vector3(Screen.width / 2f, Screen.height / 2f) : Input.mousePosition;
 			}
 			else if (isDown && Input.GetMouseButtonUp(1))
 			{
 				isDown = false;
-				bool hasMoved = Cursor.lockState != CursorLockMode.Locked && (Input.mousePosition - start).magnitude > Furthest;
-				if (Time.unscaledTime - since <= Longest && !hasMoved) Click(start);
+				bool hasMoved = !wasGrabbed && (Input.mousePosition - start).magnitude > Furthest;
+				if (Time.unscaledTime - since <= Longest && !hasMoved) Click(start, !wasGrabbed);
 			}
+			isGrabbed = CameraMouseLook.MouseLocked;
 		}
 
 		// The game puts all these menus away while you're inside
@@ -65,7 +88,8 @@ namespace FreeBuildIVA.Builder
 			areShown.SetValue(controller, isOurs = hasOne);
 		}
 
-		public void Click(Vector3 at)
+		// A click that only gives the mouse back doesn't close anything
+		public void Click(Vector3 at, bool canClose = true)
 		{
 			UIPartActionController controller = UIPartActionController.Instance;
 			Camera camera = InternalCamera.Instance == null ? null : InternalCamera.Instance.GetComponentInChildren<Camera>();
@@ -74,7 +98,7 @@ namespace FreeBuildIVA.Builder
 			Item item = Find(camera.ScreenPointToRay(at), out room);
 			if (item == null)
 			{
-				if (isOurs) controller.Deselect(false);
+				if (isOurs && canClose) controller.Deselect(false);
 				return;
 			}
 			if (!item.Device.IsBuilt)
@@ -119,7 +143,7 @@ namespace FreeBuildIVA.Builder
 			return best;
 		}
 
-		static bool Box(Ray ray, Item item, out float distance)
+		public static bool Box(Ray ray, Item item, out float distance)
 		{
 			Vector3 from = item.Body.InverseTransformPoint(ray.origin), along = item.Body.InverseTransformVector(ray.direction);
 			distance = 0;
@@ -168,6 +192,19 @@ namespace FreeBuildIVA.Builder
 			}
 			return nearest;
 		}
+	}
+
+	// It hides the others again and again: when you look through someone else's eyes, when a stage goes, when somebody is frozen,
+	// and when the portraits change
+	[HarmonyPatch]
+	static class StillDrawn
+	{
+		static IEnumerable<MethodBase> TargetMethods()
+		{
+			foreach (MethodInfo method in typeof(Vessel).GetMethods()) if (method.Name == "SetActiveInternalSpace" || method.Name == "SetActiveInternalSpaces") yield return method;
+		}
+
+		static void Postfix() { if (DeviceMenu.IsInside) DeviceMenu.MustDraw = true; }
 	}
 
 	// A freezer's own cabin means nothing to FreeIva, so it forgets which part the player is in and trips over that later

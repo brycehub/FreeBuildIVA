@@ -67,7 +67,7 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 
 **The parts list fills itself** from whatever mods you have: props, the furniture of every cabin, small ship parts and all flags.
 
-**Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
+**Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu; hold the button to look around. Get in and out of a freezer with Y, like a seat. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
 
 **OPT Spaceplane extras:** the elevator in the J Mobile Lab works, and the STORAGE hatch in the J-SL Mk III Cockpit opens to a storage room with a lift. Both use F.
 

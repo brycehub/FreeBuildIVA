@@ -72,8 +72,14 @@ namespace FreeBuildIVA.Builder
 	[HarmonyPatch(typeof(GuiUtils), "label")]
 	static class ControlsBox
 	{
-		static string after;
+		static string after, looking;
 		static bool isShown, hasDevices;
+
+		static void Prefix(string displayText, ref object __1)
+		{
+			if (looking == null) looking = KSP.Localization.Localizer.Format("#FreeIVA_Tutorial_MouseLook");
+			if (Settings.HoldToLook && displayText == looking) __1 = "Hold Right Click";
+		}
 
 		static void Postfix(string displayText)
 		{

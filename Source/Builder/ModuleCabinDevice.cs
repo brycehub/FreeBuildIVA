@@ -1,5 +1,4 @@
 using System.Collections.Generic;
-using FreeIva;
 using UnityEngine;
 
 namespace FreeBuildIVA.Builder
@@ -22,7 +21,7 @@ namespace FreeBuildIVA.Builder
 		}
 
 		int moving; // 1 while filling, -1 while emptying
-		float lookAgain;
+		float lookAgain, askAgain;
 
 		public void PutInside(string id)
 		{
@@ -81,15 +80,16 @@ namespace FreeBuildIVA.Builder
 		void Update()
 		{
 			if (!IsInside) return;
+			if (part.CrewCapacity > 0 && Time.unscaledTime >= askAgain && HighLogic.LoadedSceneIsFlight)
+			{
+				askAgain = Time.unscaledTime + 0.2f;
+				CheckTransfers();
+				ShowPeople();
+			}
 			if (HighLogic.LoadedSceneIsFlight && part.vessel != null && part.parent == null && part.vessel.rootPart == part) { part.Die(); return; } // the cabin is gone, and so is this
 			if (Time.unscaledTime < lookAgain) return;
 			lookAgain = Time.unscaledTime + 1; // other mods switch pictures on now and then
 			Hide();
-			if (part.CrewCapacity > 0 && HighLogic.LoadedSceneIsFlight)
-			{
-				CheckTransfers();
-				ShowPeople();
-			}
 		}
 
 		// ---- the wind doesn't get in here ----
@@ -105,7 +105,7 @@ namespace FreeBuildIVA.Builder
 		string known = "";
 
 		// DeepFreeze takes frozen kerbals off the crew list, but they're still in there
-		static int Frozen(Part part)
+		public static int Frozen(Part part)
 		{
 			foreach (PartModule module in part.Modules)
 			{
@@ -132,8 +132,14 @@ namespace FreeBuildIVA.Builder
 			whose.Clear();
 			whose.AddRange(part.protoModuleCrew);
 			int inHere = whose.Count;
-			if (inHere + Frozen(part) < part.CrewCapacity) whose.AddRange(cabin.protoModuleCrew);
-			string now = inHere + "/" + cabin.protoModuleCrew.Count;
+			bool isBusy = Freezers.IsBusy(part);
+			ProtoCrewMember me = InAndOut.Me(vessel);
+			if (inHere + Frozen(part) < part.CrewCapacity)
+			{
+				if (me != null && !cabin.protoModuleCrew.Contains(me)) whose.Add(me);
+				whose.AddRange(cabin.protoModuleCrew);
+			}
+			string now = isBusy + "/" + inHere + "/" + cabin.protoModuleCrew.Count;
 			foreach (ProtoCrewMember crew in whose) now += "|" + crew.name;
 			if (now == known) return;
 			known = now;
@@ -147,7 +153,7 @@ namespace FreeBuildIVA.Builder
 			}
 			for (int i = 0; i < people.Count; ++i)
 			{
-				bool isUsed = i < whose.Count && (i >= inHere || cabin.protoModuleCrew.Count < cabin.CrewCapacity);
+				bool isUsed = !isBusy && i < whose.Count && (i >= inHere || cabin.protoModuleCrew.Count < cabin.CrewCapacity || (me != null && InAndOut.SeatOutside(whose[i], part) != null));
 				people[i].active = people[i].guiActive = isUsed;
 				if (isUsed) people[i].guiName = i < inHere ? "Get out: " + whose[i].name : "Get in: " + whose[i].name;
 			}
@@ -165,43 +171,27 @@ namespace FreeBuildIVA.Builder
 			MonoUtilities.RefreshPartContextWindow(part);
 		}
 
-		static InternalSeat FreeSeat(Part part)
-		{
-			if (part.internalModel != null) foreach (InternalSeat seat in part.internalModel.seats) if (seat != null && !seat.taken && seat.seatTransform != null) return seat;
-			return null;
-		}
-
-		// While somebody is looking around inside, everything has to stay where it is, so only this one kerbal changes seats.
-		// If it's the player's own, the view goes along.
-		static bool Walk(ProtoCrewMember crew, Part to)
-		{
-			KerbalIvaAddon walker = KerbalIvaAddon.Instance;
-			InternalSeat old = crew.seat, seat = FreeSeat(to);
-			Kerbal kerbal = crew.KerbalRef;
-			if (walker == null || old == null || seat == null || kerbal == null) return false;
-			// FreeIva makes them the size for the new seat on top of the size for the old one
-			Vector3 size = kerbal.transform.localScale, was = old.kerbalScale;
-			if (was.x > 0 && was.y > 0 && was.z > 0) kerbal.transform.localScale = new Vector3(size.x / was.x, size.y / was.y, size.z / was.z);
-			if (CameraManager.Instance.IVACameraActiveKerbal != kerbal) { walker.MoveKerbalToSeat(crew, seat); return true; }
-			walker.TargetedSeat = seat;
-			walker.Buckle();
-			return true;
-		}
-
 		// The same steps as the game's own crew transfer
-		void Send(ProtoCrewMember crew)
+		public void Send(ProtoCrewMember crew)
 		{
 			Part cabin = part.parent;
+			if (Freezers.IsBusy(part)) { Tell("Wait until the freezer is done"); return; }
 			bool isOut = part.protoModuleCrew.Contains(crew);
-			Part from = isOut ? part : cabin, to = isOut ? cabin : part;
-			if (cabin == null || !from.protoModuleCrew.Contains(crew) || to.protoModuleCrew.Count + Frozen(to) >= to.CrewCapacity) return;
+			if (cabin == null) return;
+			if (!isOut && part.protoModuleCrew.Count + Frozen(part) >= part.CrewCapacity) { Tell("There's no free seat"); return; }
 			if (DeviceMenu.IsInside)
 			{
-				if (Walk(crew, to)) { ShowPeople(); return; }
+				if (InAndOut.Move(crew, part, isOut)) { ShowPeople(); return; }
+				if (isOut && InAndOut.SeatOutside(crew, part) == null) { Tell("There's no free seat"); return; }
 				CameraManager.Instance.SetCameraFlight(); // all cabins are made anew, and the view would be gone with them
 			}
+			Part from = isOut ? part : cabin, to = isOut ? cabin : part;
+			if (!isOut) InAndOut.Remember(crew, part);
+			InternalSeat seat = part.internalModel == null ? null : isOut ? InAndOut.SeatOutside(crew, part) : InAndOut.SeatIn(part, part.internalModel.transform.position);
+			if (isOut && seat != null) to = seat.internalModel.part;
+			if (!from.protoModuleCrew.Contains(crew) || to.protoModuleCrew.Count >= to.CrewCapacity) { Tell("There's no free seat"); return; }
 			from.RemoveCrewmember(crew);
-			to.AddCrewmember(crew);
+			if (seat == null || !to.AddCrewmemberAt(crew, to.internalModel.seats.IndexOf(seat))) to.AddCrewmember(crew);
 			GameEvents.onCrewTransferred.Fire(new GameEvents.HostedFromToAction<ProtoCrewMember, Part>(crew, from, to));
 			Vessel ship = vessel;
 			Vessel.CrewWasModified(ship, ship);
@@ -209,6 +199,8 @@ namespace FreeBuildIVA.Builder
 			StartCoroutine(CallbackUtil.DelayedCallback(1, () => ship.SpawnCrew()));
 			ShowPeople();
 		}
+
+		static void Tell(string message) { ScreenMessages.PostScreenMessage(message, 3, ScreenMessageStyle.UPPER_CENTER); }
 
 		// ---- filling it from the rest of the ship ----
 

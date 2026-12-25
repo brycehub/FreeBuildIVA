@@ -11,6 +11,7 @@ namespace FreeBuildIVA.Builder
 		public static float SnapStep = 0.05f;
 		public static float TurnStep = 15;
 		public static KeyCode OpenKey = KeyCode.B;
+		public static bool HoldToLook = true;
 		public static string NotEquipment = "Akita.Bed, Akita.Cab, Akita.Base, Ranger.MountPoint, noseConeAdapter, roverBody*, KAL9000";
 		public static string Quiet = "KerbalEngineer, EditorExtensionsRedux";
 
@@ -28,6 +29,7 @@ namespace FreeBuildIVA.Builder
 			node.TryGetValue("flySpeed", ref FlySpeed);
 			node.TryGetValue("snapStep", ref SnapStep);
 			node.TryGetValue("turnStep", ref TurnStep);
+			node.TryGetValue("holdToLook", ref HoldToLook);
 			node.TryGetValue("quiet", ref Quiet);
 			node.TryGetValue("notEquipment", ref NotEquipment);
 			node.TryGetEnum("openKey", ref OpenKey, KeyCode.B);

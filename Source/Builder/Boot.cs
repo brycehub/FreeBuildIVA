@@ -43,7 +43,9 @@ namespace FreeBuildIVA.Builder
 			LeftOver.Check(this);
 			try
 			{
-				new Harmony("FreeBuildIVA").PatchAll(typeof(Boot).Assembly);
+				Harmony harmony = new Harmony("FreeBuildIVA");
+				harmony.PatchAll(typeof(Boot).Assembly);
+				Freezers.Hook(harmony);
 				Choices.Ask = Way.Answer;
 				Choices.AskSide = Way.AnswerSide;
 				OpenDoorways.Log(OpenDoorways.Version + " ready");

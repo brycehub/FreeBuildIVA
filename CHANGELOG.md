@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.7.3
+
+- Freezers: walk up to one and press Y to get in, and Y again to get out. You step out on your feet right in front of it, not into some seat far away. The others go back to the seat they came from.
+- Freezing or thawing someone while you're inside no longer throws you out of the ship, moves your view or puts you back in your seat. If you freeze your own kerbal, you carry on as someone else who's aboard.
+- You can get into a freezer straight after coming in from an EVA, or from any other cabin. It used to be only for those with a seat in the freezer's own cabin.
+- A freezer's window is clear now, so you see who's in there. It frosts over when they're frozen.
+- Other cabins stay visible when the ship changes while you're inside, like when a stage goes. They used to vanish, which left you looking into nothing where walls were taken out.
+- The mouse works inside like it does outside: hold the right button to look around, let go and it's yours again. Before, a click on a menu grabbed it, and the next click closed the menu. `holdToLook = false` in `Settings.cfg` brings the game's own way back.
+
 ## 0.7.2
 
 - Right-click equipment while you're inside to open its menu, like on parts outside. Holding the button still looks around. If it's still being built, you see how far along it is and what's missing.
