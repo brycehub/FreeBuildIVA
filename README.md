@@ -1,0 +1,80 @@
+# FreeBuildIVA
+
+Build the inside of your ships in Kerbal Space Program.
+
+- **A VAB for interiors.** Place, move, turn and remove seats, furniture, floors, walls, ladders and flags in any cabin, in the hangar or in flight.
+- **Cabins that join up.** Take out the door or the whole wall between two connected parts, and the floor, walls and ceiling carry straight on into the next one.
+- **Walk through it.** It's built on [FreeIva](https://github.com/FirstPersonKSP/FreeIva), so you can get out of your seat and use everything you built.
+
+![The wall between a Mk2 cockpit and its crew cabin, taken out](docs/no-wall.jpg)
+
+| | |
+|---|---|
+| ![Placing cargo bags on both sides of the mirror line](docs/building.jpg) | ![Working equipment in a Mk3 cabin](docs/equipment.jpg) |
+
+## Install
+
+You need KSP 1.12 and these mods, all on CKAN: **FreeIva**, **Harmony 2** and **ModuleManager**.
+
+1. Download the zip from [Releases](../../releases).
+2. Put the `FreeBuildIVA` folder from its `GameData` into your game's `GameData`.
+
+## Opening the builder
+
+- **In the VAB or SPH:** right-click a part with a cabin, then "Edit interior".
+- **In flight, from outside:** the same. With crew aboard, one of them gets up and does the building.
+- **In flight, walking around inside:** press B.
+
+You move around like in FreeIva: right mouse to look, WASD to walk, F for doors. Alt+G turns gravity off so you can fly. The "?" at the bottom left shows the controls.
+
+## Building
+
+| | |
+|---|---|
+| Click in the list, click in the cabin | put something there |
+| Click something in the cabin | pick it up |
+| Alt+click | copy it, or put it down and keep one in hand |
+| Mouse wheel, Alt+wheel | turn it, raise or lower it |
+| R, T | tip it over, tip it sideways |
+| Delete | remove it |
+| 1, 2, 3 | place, move with arrows, rotate with rings |
+| N, M, L | snap, mirror, work lamp |
+| Ctrl+Z, Ctrl+Y | undo, redo |
+| Esc | cancel, or finish |
+
+**Doors, walls and exits** stay until you take them out, in the Doorways box on the right:
+- To another cabin: door, no door or no wall. A doorway has one door, and you pick which way it opens.
+- To the outside: exit or no exit. The hatch goes and the wall closes up.
+
+**The parts list fills itself** from whatever mods you have: props, the furniture of every cabin, small ship parts and all flags.
+
+**Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
+
+**OPT Spaceplane extras:** the elevator in the J Mobile Lab works, and the STORAGE hatch in the J-SL Mk III Cockpit opens to a storage room with a lift. Both use F.
+
+Interiors are saved with the craft and with ships in flight. A cabin holds as many crew as it has seats. More options are in `Settings.cfg`.
+
+![The same ship on the runway](docs/in-flight.jpg)
+
+## Good to know
+
+- Made and tested on KSP 1.12.5 with Making History and Breaking Ground.
+- Joining works best between parts of the same size. Between very different ones the wall stays, or a small lip is left.
+- Furniture inside centrifuges can't be edited.
+- Found something broken? [Open an issue](../../issues) with a picture and your `KSP.log`.
+
+## Building it yourself
+
+```bash
+KSP="/path/to/Kerbal Space Program" ./build.sh
+```
+
+Needs Mono's C# compiler. `Source` joins the cabins, `Source/Builder` is the editor.
+
+## Credits and licence
+
+FreeIva does the hard part of letting kerbals float around inside, by pizzaoverhead, Icecovery and JonnyOThan. Patching uses [Harmony](https://github.com/pardeike/Harmony). Pictures also show parts and props from other mods, which aren't included.
+
+The idea, design and in-game testing are the author's. The code was written by Claude, Anthropic's AI model.
+
+[GPL version 2](LICENSE), the same as FreeIva.

@@ -1,0 +1,39 @@
+using UnityEngine;
+
+namespace FreeBuildIVA.Builder
+{
+	// Settings.cfg, in the mod's folder
+	public static class Settings
+	{
+		public static bool SeatsSetCrewCapacity = true;
+		public static bool GravityInHangar = true;
+		public static float FlySpeed = 1.6f;
+		public static float SnapStep = 0.05f;
+		public static float TurnStep = 15;
+		public static KeyCode OpenKey = KeyCode.B;
+		public static string NotEquipment = "Akita.Bed, Akita.Cab, Akita.Base, Ranger.MountPoint, noseConeAdapter, roverBody*, KAL9000";
+		public static string Quiet = "KerbalEngineer, EditorExtensionsRedux";
+
+		static bool isLoaded;
+
+		public static void Load()
+		{
+			if (isLoaded || GameDatabase.Instance == null) return;
+			ConfigNode[] nodes = GameDatabase.Instance.GetConfigNodes("FREEBUILDIVA");
+			if (nodes.Length == 0) return;
+			isLoaded = true;
+			ConfigNode node = nodes[0];
+			node.TryGetValue("seatsSetCrewCapacity", ref SeatsSetCrewCapacity);
+			node.TryGetValue("gravityInHangar", ref GravityInHangar);
+			node.TryGetValue("flySpeed", ref FlySpeed);
+			node.TryGetValue("snapStep", ref SnapStep);
+			node.TryGetValue("turnStep", ref TurnStep);
+			node.TryGetValue("quiet", ref Quiet);
+			node.TryGetValue("notEquipment", ref NotEquipment);
+			node.TryGetEnum("openKey", ref OpenKey, KeyCode.B);
+			FlySpeed = Mathf.Clamp(FlySpeed, 0.2f, 20);
+			SnapStep = Mathf.Clamp(SnapStep, 0.005f, 1);
+			TurnStep = Mathf.Clamp(TurnStep, 1, 90);
+		}
+	}
+}

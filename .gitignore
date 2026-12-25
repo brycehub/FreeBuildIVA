@@ -1,0 +1,5 @@
+# built files go into releases, not into the repository
+*.dll
+*.pdb
+*.zip
+/build/

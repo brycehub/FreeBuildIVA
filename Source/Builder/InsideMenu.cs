@@ -1,0 +1,76 @@
+using HarmonyLib;
+using FreeIva;
+using UnityEngine;
+
+namespace FreeBuildIVA.Builder
+{
+	// While walking around inside, a key opens the builder. FreeIva lists it with its own controls.
+	[KSPAddon(KSPAddon.Startup.Flight, false)]
+	public class InsideMenu : MonoBehaviour
+	{
+		static bool IsWalking
+		{
+			get { return CameraManager.Instance != null && CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA && KerbalIvaAddon.Instance != null && !KerbalIvaAddon.Instance.buckled; }
+		}
+
+		static Part PartHere
+		{
+			get
+			{
+				Part part = FreeIva.FreeIva.CurrentPart;
+				return ModuleInteriorLayout.On(part) == null ? null : part;
+			}
+		}
+
+		void Start()
+		{
+			Settings.Load();
+			StartCoroutine(LookAfter());
+		}
+
+		// Another mod can put the original walls back, for instance after undocking. Take out again what the player took out.
+		System.Collections.IEnumerator LookAfter()
+		{
+			while (true)
+			{
+				yield return new WaitForSecondsRealtime(2);
+				Vessel vessel = FlightGlobals.ActiveVessel;
+				if (Session.Current != null || vessel == null || CameraManager.Instance == null || CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.IVA || JoinedView.IsBusy) continue;
+				foreach (Part part in vessel.parts)
+				{
+					Room room = part.internalModel == null ? null : Room.Of(part.internalModel);
+					if (room != null) room.Recheck();
+				}
+			}
+		}
+
+		public static bool CanOpen { get { return Session.Current == null && IsWalking && !FlightDriver.Pause && PartHere != null; } }
+
+		void Update()
+		{
+			if (Input.GetKeyDown(Settings.OpenKey) && CanOpen && !Typing.IsOn) Open();
+		}
+
+		void Open()
+		{
+			if (Session.Current == null) Session.Open(PartHere);
+		}
+	}
+
+	// The box with FreeIva's controls gets one more line
+	[HarmonyPatch(typeof(GuiUtils), "label")]
+	static class ControlsBox
+	{
+		static string after;
+		static bool isShown;
+
+		static void Postfix(string displayText)
+		{
+			if (after == null) after = KSP.Localization.Localizer.Format("#FreeIVA_Tutorial_ReturnSeat");
+			if (displayText != after) return;
+			// has to be the same for both rounds a window is drawn in
+			if (Event.current.type == EventType.Layout) isShown = InsideMenu.CanOpen;
+			if (isShown) GuiUtils.label("Edit interior", Settings.OpenKey);
+		}
+	}
+}
