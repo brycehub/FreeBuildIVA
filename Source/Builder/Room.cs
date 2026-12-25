@@ -38,7 +38,11 @@ namespace FreeBuildIVA.Builder
 		// Which of the two a point is in
 		public Bounds PartOf(Vector3 at) { return Annex.HasValue && Annex.Value.SqrDistance(at) < Bounds.SqrDistance(at) ? Annex.Value : Bounds; }
 		public bool IsBelow(Vector3 world) { return Annex.HasValue && Annex.Value.Contains(Root.InverseTransformPoint(world)); }
-		public float DistanceTo(Vector3 at) { return Mathf.Sqrt(PartOf(at).SqrDistance(at)); }
+		public float DistanceTo(Vector3 at)
+		{
+			float distance = Mathf.Sqrt(PartOf(at).SqrDistance(at));
+			return IsRing ? Mathf.Max(distance, hub - Flat(at)) : distance; // the middle isn't part of the ring
+		}
 
 		public List<Item> Items = new List<Item>();
 		public Bounds Bounds; // in the cabin's space
@@ -57,7 +61,100 @@ namespace FreeBuildIVA.Builder
 		List<Change> missing = new List<Change>(); // saved changes to things that aren't here right now
 		public List<Change> Missing { get { return missing; } set { missing = value; } }
 
-		public Transform Root { get { return Model.transform; } }
+		// What everything in here is measured from and hangs on. In a ring that's the thing that spins.
+		public Transform Root { get { return spinner == null ? Model.transform : spinner; } }
+		Transform spinner;
+
+		// ---- centrifuges ----
+
+		public bool IsRing, IsCore;
+		public float RingMiddle; // halfway between the ring's side walls
+		float ringHeight; // how far from the axle people sit
+
+		// Which way something has to be turned so that the ring's lowest point ends up here. Everywhere else up is always up.
+		public Quaternion TurnTo(Vector3 at)
+		{
+			if (!IsRing || at.x * at.x + at.y * at.y < 1e-4f) return Quaternion.identity;
+			return Quaternion.AngleAxis(Mathf.Atan2(-Up.x * at.y + Up.y * at.x, -Up.x * at.x - Up.y * at.y) * Mathf.Rad2Deg, Vector3.forward);
+		}
+
+		public Vector3 UpAt(Vector3 at) { return TurnTo(at) * Up; }
+		public Vector3 FrontAt(Vector3 at) { return TurnTo(at) * Front; }
+
+		// The middle of the cabin, as seen from this place
+		public Vector3 CenterAt(Vector3 at) { return IsRing ? TurnTo(at) * (-Up * (ringHeight - 0.3f)) + new Vector3(0, 0, RingMiddle) : Bounds.center; }
+
+		// While something is being put down, everything is worked out as if that place were the lowest point of the ring
+		public Quaternion Level = Quaternion.identity;
+		public Vector3 ToWorld(Vector3 at) { return Root.TransformPoint(Level * at); }
+		public Vector3 WayToWorld(Vector3 way) { return Root.rotation * (Level * way); }
+		public Vector3 ToLevel(Vector3 world) { return Quaternion.Inverse(Level) * Root.InverseTransformPoint(world); }
+		public Vector3 WayToLevel(Vector3 way) { return Quaternion.Inverse(Level) * (Quaternion.Inverse(Root.rotation) * way); }
+		public Pose Leveled(Pose pose) { pose.Position = Quaternion.Inverse(Level) * pose.Position; pose.Rotation = Quaternion.Inverse(Level) * pose.Rotation; return pose; }
+		public Pose Placed(Pose pose) { pose.Position = Level * pose.Position; pose.Rotation = Level * pose.Rotation; return pose; }
+
+		float hub; // the core is in here
+
+		void FindRing()
+		{
+			string core = Ring.CoreOf(Model);
+			if (core == null) return;
+			spinner = Model.transform.Find("model"); // FreeIva hangs everything on this one, and the part spins it
+			IsRing = spinner != null;
+			if (!IsRing) return;
+			InternalModel middle = PartLoader.GetInternalPart(core);
+			Bounds size;
+			hub = 0.5f;
+			if (middle != null) foreach (MeshRenderer renderer in middle.GetComponentsInChildren<MeshRenderer>(true)) if (!IsMask(renderer) && PropAbove(renderer.transform, middle.transform) == null && Item.Measure(middle.transform, new[] { renderer.transform }, out size)) hub = Mathf.Max(hub, size.extents.x);
+		}
+
+		// Its walls are known now
+		void MeasureRing()
+		{
+			float widest = 0, low = float.MaxValue, high = float.MinValue;
+			List<Vector3[]> walls = new List<Vector3[]>();
+			foreach (Shell shell in shells)
+			{
+				Matrix4x4 matrix = Root.worldToLocalMatrix * shell.Filter.transform.localToWorldMatrix;
+				Vector3[] points = shell.Original.vertices;
+				for (int i = 0; i < points.Length; ++i)
+				{
+					points[i] = matrix.MultiplyPoint3x4(points[i]);
+					widest = Mathf.Max(widest, Flat(points[i]));
+				}
+				walls.Add(points);
+			}
+			foreach (Vector3[] points in walls)
+			{
+				foreach (Vector3 point in points)
+				{
+					if (Flat(point) < widest * 0.7f) continue;
+					low = Mathf.Min(low, point.z);
+					high = Mathf.Max(high, point.z);
+				}
+			}
+			RingMiddle = high > low ? (low + high) / 2 : Bounds.center.z;
+			List<float> heights = new List<float>();
+			foreach (Seat seat in stockSeats) if (seat.Point != null) heights.Add(Flat(Root.InverseTransformPoint(seat.Point.position)));
+			heights.Sort();
+			ringHeight = heights.Count > 0 ? heights[heights.Count / 2] : Mathf.Max(hub + 0.5f, widest - 0.8f);
+		}
+
+		static float Flat(Vector3 at) { return Mathf.Sqrt(at.x * at.x + at.y * at.y); } // from the axle
+
+		// Places to stand, for a first look around: at the seats, and otherwise all the way round
+		public List<Vector3> Stands()
+		{
+			List<Vector3> stands = new List<Vector3>();
+			foreach (Seat seat in stockSeats)
+			{
+				if (seat.Point == null) continue;
+				Vector3 at = Root.InverseTransformPoint(seat.Point.position), up = UpAt(at);
+				foreach (float aside in new[] { 0.8f, -0.8f, 1.4f, -1.4f }) stands.Add(new Vector3(0, 0, RingMiddle) + new Vector3(at.x, at.y, 0) + up * 0.7f + FrontAt(at) * aside);
+			}
+			foreach (float aside in new[] { 0, 0.35f, -0.35f }) for (int angle = 0; angle < 360; angle += 10) stands.Add(Quaternion.AngleAxis(angle, Vector3.forward) * (-Up * (ringHeight - 0.7f)) + new Vector3(0, 0, RingMiddle + aside));
+			return stands;
+		}
 
 		// The game turns a cabin like this inside its part (InternalModel.Initialize)
 		public static readonly Quaternion InPart = Quaternion.Euler(90, 180, 0);
@@ -68,7 +165,7 @@ namespace FreeBuildIVA.Builder
 			position = Root.position;
 			rotation = Root.rotation * Quaternion.Inverse(InPart);
 		}
-		public string Name { get { return Part == null || Part.partInfo == null ? Model.internalName : Part.partInfo.title; } }
+		public string Name { get { return Part == null || Part.partInfo == null ? Model.internalName : Part.partInfo.title + (IsCore ? " (core)" : ""); } }
 
 		public class HatchInfo
 		{
@@ -112,6 +209,7 @@ namespace FreeBuildIVA.Builder
 		public static Room Create(InternalModel model, Part part, bool isLive)
 		{
 			Room room = new Room { Model = model, Part = part, IsLive = isLive };
+			room.IsCore = part != null && model.internalName == Ring.CoreOf(ModuleInteriorLayout.On(part) == null ? null : ModuleInteriorLayout.On(part).InteriorName);
 			model.gameObject.AddComponent<RoomTag>().Room = room;
 			room.Scan();
 			return room;
@@ -270,6 +368,7 @@ namespace FreeBuildIVA.Builder
 
 		void Scan()
 		{
+			FindRing();
 			FindSeats();
 
 			// the cabin's own size, from its walls
@@ -317,7 +416,7 @@ namespace FreeBuildIVA.Builder
 				Item item = AddStock(id, id, renderer.transform, renderer.transform, Names.Pretty(renderer.name));
 				if (item != null) bodies.Add(item.Body);
 			}
-
+			if (IsRing) MeasureRing();
 		}
 
 		// Everything needed before the player starts moving things around. Returns whether there's more to do.
@@ -501,6 +600,7 @@ namespace FreeBuildIVA.Builder
 				up += Root.InverseTransformDirection(point.up);
 				front += Root.InverseTransformDirection(point.forward);
 			}
+			if (IsRing) { Up = Vector3.up; Front = Vector3.right; return; } // at its lowest point, and looking along the ring
 			if (up.sqrMagnitude > 0.01f) Up = NearestAxis(up);
 			front -= Up * Vector3.Dot(front, Up);
 			if (front.sqrMagnitude > 0.2f) Front = NearestAxis(front);
@@ -706,7 +806,7 @@ namespace FreeBuildIVA.Builder
 			item.Settle();
 			Ladders.Equip(this, body, source);
 			item.Sit = sit;
-			if (sit != null) AddSeat(item, sit, IsLive && !forShow);
+			if (sit != null && !IsCore) AddSeat(item, sit, IsLive && !forShow); // the game only knows about seats in the ring
 			if (IsLive && !forShow && !isLoading) body.GetComponent<InternalProp>().OnAwake(); // while loading, the game does this
 			Items.Add(item);
 			return item;

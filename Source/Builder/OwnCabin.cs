@@ -15,7 +15,7 @@ namespace FreeBuildIVA.Builder
 		Part part;
 		InternalModel model;
 		Transform body; // the object in the cabin
-		bool isFromInside, isClear, isWhole;
+		bool isFromInside, isClear, isWhole, isInRing;
 		float next;
 		readonly List<Renderer> found = new List<Renderer>();
 		readonly HashSet<Renderer> insides = new HashSet<Renderer>(), masks = new HashSet<Renderer>(), looks = new HashSet<Renderer>(), windows = new HashSet<Renderer>();
@@ -61,6 +61,8 @@ namespace FreeBuildIVA.Builder
 			if (body == null)
 			{
 				body = BodyOf(part);
+				Room room = body == null ? null : Ring.RoomWith(part);
+				isInRing = room != null && room.IsRing;
 				looks.Clear();
 				windows.Clear();
 				if (body != null) looks.UnionWith(body.GetComponentsInChildren<Renderer>(true));
@@ -73,7 +75,7 @@ namespace FreeBuildIVA.Builder
 		static Transform BodyOf(Part part)
 		{
 			ModuleCabinDevice module = ModuleCabinDevice.On(part);
-			Room room = module == null || part.parent == null || part.parent.internalModel == null ? null : Room.Of(part.parent.internalModel);
+			Room room = module == null ? null : Ring.RoomWith(part);
 			if (room == null) return null;
 			foreach (Item item in room.Items) if (item.Device != null && item.Device.Id == module.inside) return item.Body;
 			return null;
@@ -87,7 +89,11 @@ namespace FreeBuildIVA.Builder
 			foreach (Renderer look in looks) Switch(look, !isFromInside && !isWhole && !(isClear && windows.Contains(look)));
 		}
 
-		void LateUpdate() { if (Time.unscaledTime >= next || body == null && looks.Count > 0) Gather(); }
+		void LateUpdate()
+		{
+			if (Time.unscaledTime >= next || body == null && looks.Count > 0) Gather();
+			if (isInRing && body != null) model.transform.SetPositionAndRotation(body.position, body.rotation * Room.InPart); // the ring spins, and this one has to go along
+		}
 
 		// Right before a camera takes its picture
 		static void Choose(Camera camera)

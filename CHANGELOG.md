@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.9.0
+
+- New equipment: the Corner Lab Bench, an L-shaped lab desk with three quarters of the big Mobile Processing Lab's speed
+- The Compact Lab Bench is a lot lower. It was as high as a kerbal's eyes, now they can work at it.
+- The builder works in centrifuges. Furniture stands on the floor of the ring wherever you put it, spins along with it, and you can build while it spins. The still core in the middle is a cabin of its own that you can furnish too.
+- Equipment works in there as well. A cryopod in the ring goes round with it, and you get in and out where you stand.
+- Centrifuges and inflatable cabins from Station Parts hold more people when you add seats, and fewer when you take some out
+- Walking in the VAB keeps you upright all the way round the ring
+- Inside, a right click grabs the mouse to look around again, and the next one gives it back. Menus still stay open: the mouse is free until you close them. `holdToLook = true` in `Settings.cfg` keeps the way of 0.7.3.
+- Tab grabs the mouse or gives it back too, whatever you point at. `mouseKey` in `Settings.cfg` picks another key.
+
 ## 0.8.0
 
 - New equipment: the Compact Lab Bench, a small science lab for a corner of a cabin, with a glovebox, a microscope and glassware. It works like the big Mobile Processing Lab, at half the speed. The scientists in the same cabin do the work. Needs Near Future Props.

@@ -38,8 +38,7 @@ namespace FreeBuildIVA.Builder
 				if (Session.Current != null || vessel == null || CameraManager.Instance == null || CameraManager.Instance.currentCameraMode != CameraManager.CameraMode.IVA || JoinedView.IsBusy) continue;
 				foreach (Part part in vessel.parts)
 				{
-					Room room = part.internalModel == null ? null : Room.Of(part.internalModel);
-					if (room != null) room.Recheck();
+					foreach (Room room in Ring.RoomsIn(part)) room.Recheck();
 				}
 			}
 		}
@@ -59,6 +58,7 @@ namespace FreeBuildIVA.Builder
 
 		void Update()
 		{
+			MouseKey.Update();
 			if (Input.GetKeyDown(Settings.OpenKey) && CanOpen && !Typing.IsOn) Open();
 		}
 
@@ -73,7 +73,7 @@ namespace FreeBuildIVA.Builder
 	static class ControlsBox
 	{
 		static string after, looking;
-		static bool isShown, hasDevices;
+		static bool isShown, hasDevices, hasMouseKey;
 
 		static void Prefix(string displayText, ref object __1)
 		{
@@ -86,7 +86,8 @@ namespace FreeBuildIVA.Builder
 			if (after == null) after = KSP.Localization.Localizer.Format("#FreeIVA_Tutorial_ReturnSeat");
 			if (displayText != after) return;
 			// has to be the same for both rounds a window is drawn in
-			if (Event.current.type == EventType.Layout) { isShown = InsideMenu.CanOpen; hasDevices = Session.Current == null && InsideMenu.HasDevices; }
+			if (Event.current.type == EventType.Layout) { isShown = InsideMenu.CanOpen; hasDevices = Session.Current == null && InsideMenu.HasDevices; hasMouseKey = MouseKey.IsUsed; }
+			if (hasMouseKey) GuiUtils.label("Grab or free the mouse", Settings.MouseKey);
 			if (isShown) GuiUtils.label("Edit interior", Settings.OpenKey);
 			if (hasDevices) GuiUtils.label("Equipment menu", "Right Click");
 		}

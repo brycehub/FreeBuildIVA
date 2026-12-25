@@ -164,7 +164,7 @@ namespace FreeBuildIVA.Builder
 			if (Structure.Is(item.Source)) return For(item.Source);
 			entry = new Entry { Source = item.Source, Name = item.Label, Bounds = item.Source.StartsWith("prop:", StringComparison.Ordinal) ? item.Bounds : CopyBounds(item), Sit = item.Sit, Category = "" };
 			if (item.Seats.Count > 0 && item.Seats[0].Point != null && entry.Sit == null) entry.Sit = SitOf(item, item.Seats[0]);
-			entry.SeenAt(item, item.Room.Up, item.Room.Bounds.center);
+			entry.SeenAt(item, item.Room.UpAt(item.Home.Position), item.Room.CenterAt(item.Home.Position));
 			entry.Decide();
 			bySource[item.Source] = entry;
 			return entry;
@@ -331,7 +331,7 @@ namespace FreeBuildIVA.Builder
 			if (longest < 0.14f || longest > 1.6f || middle < 0.07f || thinnest < 0.012f || (detail > 0 && detail < 10)) return false;
 			if (!looks.Add(LookOf(item) + " " + detail)) return false;
 			Entry entry = new Entry { Source = item.Source, Name = name, From = title, Mod = mod, Category = category, Bounds = bounds, Outside = outside };
-			entry.SeenAt(item, room.Up, room.Bounds.center);
+			entry.SeenAt(item, room.UpAt(item.Home.Position), room.CenterAt(item.Home.Position));
 			Add(entry);
 			return true;
 		}
@@ -380,7 +380,7 @@ namespace FreeBuildIVA.Builder
 					entry = new Entry { Source = item.Source, Name = name + ", " + title, From = title, Mod = modsOfCabins.ContainsKey(cabin.internalName) ? modsOfCabins[cabin.internalName] : "", Category = category, Bounds = CopyBounds(item) };
 					Add(entry);
 				}
-				entry.SeenAt(item, room.Up, room.Bounds.center);
+				entry.SeenAt(item, room.UpAt(item.Home.Position), room.CenterAt(item.Home.Position));
 				foreach (Seat seat in item.Seats) entry.SatAt(SitOf(item, seat));
 			}
 		}

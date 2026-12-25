@@ -41,6 +41,7 @@ namespace FreeBuildIVA.Builder
 		{
 			Vector3 size = room.Bounds.size, up = room.Up;
 			size = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z));
+			if (room.IsRing) { StandInRing(room, out position, out forward); return; }
 			Vector3 front = room.Front, side = Vector3.Cross(up, front);
 			float along = Mathf.Abs(Vector3.Dot(size, front)), across = Mathf.Abs(Vector3.Dot(size, side));
 			Vector3 way = along >= across * 0.8f ? front : side;
@@ -48,6 +49,31 @@ namespace FreeBuildIVA.Builder
 			position = room.Bounds.center - way * Mathf.Max(0, length * 0.5f - 0.55f) * 0.8f;
 			forward = way;
 			FindRoom(room, ref position, ref forward);
+		}
+
+		// On the floor of a ring, where there's the most space
+		static void StandInRing(Room room, out Vector3 position, out Vector3 forward)
+		{
+			List<Vector3> stands = room.Stands();
+			position = stands[0];
+			forward = room.FrontAt(position);
+			bool backs = Physics.queriesHitBackfaces;
+			Physics.queriesHitBackfaces = true;
+			Physics.SyncTransforms();
+			try
+			{
+				float best = 0;
+				foreach (Vector3 at in stands)
+				{
+					Vector3 look;
+					float space = Space(room, at, out look);
+					if (space <= best) continue;
+					best = space;
+					position = at;
+					forward = look;
+				}
+			}
+			finally { Physics.queriesHitBackfaces = backs; }
 		}
 
 		static readonly Vector3[] ways = MakeWays();
@@ -96,17 +122,19 @@ namespace FreeBuildIVA.Builder
 		// How much space there is around a point; 0 if it's inside something or outside of the cabin
 		static float Space(Room room, Vector3 at, out Vector3 look)
 		{
-			look = room.Front;
+			Quaternion turn = room.TurnTo(at);
+			look = turn * room.Front;
 			float nearest = 3, furthest = 0;
 			int open = 0;
 			Vector3 world = room.Root.TransformPoint(at);
-			foreach (Vector3 way in ways)
+			foreach (Vector3 usual in ways)
 			{
 				RaycastHit hit;
+				Vector3 way = turn * usual;
 				if (!Physics.Raycast(world, room.Root.rotation * way, out hit, 12, 1 << Session.PickLayer)) { if (++open > 6) return 0; continue; }
 				if (Vector3.Dot(hit.normal, room.Root.rotation * way) > 0) return 0; // the back of something
 				nearest = Mathf.Min(nearest, hit.distance);
-				if (Mathf.Abs(Vector3.Dot(way, room.Up)) > 0.1f || hit.distance <= furthest) continue;
+				if (Mathf.Abs(Vector3.Dot(usual, room.Up)) > 0.1f || hit.distance <= furthest) continue;
 				furthest = hit.distance;
 				look = way;
 			}
@@ -164,7 +192,7 @@ namespace FreeBuildIVA.Builder
 		// far away from the building, so nothing of it gets in the way
 		static readonly Vector3 place = new Vector3(0, 1000, 0);
 
-		readonly Dictionary<Part, Room> byPart = new Dictionary<Part, Room>();
+		readonly Dictionary<Part, Room> byPart = new Dictionary<Part, Room>(), cores = new Dictionary<Part, Room>(); // the still middles of centrifuges
 		readonly List<Camera> cameras = new List<Camera>();
 		readonly List<int> masks = new List<int>(), events = new List<int>();
 		GameObject root;
@@ -187,8 +215,14 @@ namespace FreeBuildIVA.Builder
 			float frame = Time.realtimeSinceStartup;
 			foreach (Part each in parts)
 			{
-				Room room = Build(each, part);
-				if (room != null) { rooms.Add(room); byPart.Add(each, room); }
+				Room room = Build(each, part, false);
+				if (room != null)
+				{
+					rooms.Add(room);
+					byPart.Add(each, room);
+					Room core = room.IsRing ? Build(each, part, true) : null;
+					if (core != null) { rooms.Add(core); cores.Add(each, core); }
+				}
 				if (Time.realtimeSinceStartup - frame > 0.05f) { yield return null; frame = Time.realtimeSinceStartup; }
 			}
 			Room first = RoomOf(part);
@@ -210,24 +244,26 @@ namespace FreeBuildIVA.Builder
 			}
 			Vector3 position, forward;
 			Entrance(first, out position, out forward);
-			flyer = Flyer.Create(first.Root.TransformPoint(position), first.Root.rotation * forward, first.Root.rotation * first.Up);
+			flyer = Flyer.Create(first.Root.TransformPoint(position), first.Root.rotation * forward, first.Root.rotation * first.UpAt(position));
+			flyer.SetUp(first.Root.rotation * first.UpAt(position), first);
 			flyer.SetGravity(Settings.GravityInHangar);
 			Camera = flyer.Camera;
 		}
 
 		// One cabin that won't open shouldn't keep the others shut
-		Room Build(Part part, Part center)
+		Room Build(Part part, Part center, bool isCore)
 		{
-			try { return BuildCopy(part, center); }
+			try { return BuildCopy(part, center, isCore); }
 			catch (Exception error) { Debug.LogError("[FreeBuildIVA] couldn't show the inside of " + part.partInfo.title + ": " + error); return null; }
 		}
 
-		Room BuildCopy(Part part, Part center)
+		Room BuildCopy(Part part, Part center, bool isCore)
 		{
 			ModuleInteriorLayout module = ModuleCabinDevice.IsHidden(part) ? null : ModuleInteriorLayout.On(part);
 			string name = module == null ? null : module.InteriorName;
 			if (name == null) return null;
 			ConfigNode config = part.partInfo.internalConfig ?? new ConfigNode();
+			if (isCore) name = Ring.CoreOf(name);
 			InternalModel prefab = PartLoader.GetInternalPart(name);
 			if (prefab == null) return null;
 
@@ -255,12 +291,14 @@ namespace FreeBuildIVA.Builder
 		// Hatches that lead from one cabin into the next
 		void FindDoors()
 		{
-			foreach (KeyValuePair<Part, Room> pair in byPart)
+			List<KeyValuePair<Part, Room>> all = new List<KeyValuePair<Part, Room>>(byPart);
+			all.AddRange(cores);
+			foreach (KeyValuePair<Part, Room> pair in all)
 			{
 				foreach (Room.HatchInfo hatch in pair.Value.Hatches)
 				{
 					AttachNode node = hatch.Node == "" ? null : pair.Key.FindAttachNode(hatch.Node);
-					Room other = node == null ? null : RoomOf(node.attachedPart);
+					Room other = node == null || node.attachedPart == null ? null : cores.TryGetValue(node.attachedPart, out other) ? other : RoomOf(node.attachedPart); // a ring itself leads nowhere, its core does
 					if (other == null) continue;
 					foreach (Room.HatchInfo facing in other.Hatches)
 					{
@@ -277,7 +315,7 @@ namespace FreeBuildIVA.Builder
 				}
 			}
 			foreach (Way way in ways) if (way.State == Way.Closed) Show(way); // one door each
-			foreach (Room room in byPart.Values) foreach (Room.HatchInfo hatch in room.Hatches) FitTunnel(hatch, FacingOf(hatch));
+			foreach (KeyValuePair<Part, Room> pair in all) foreach (Room.HatchInfo hatch in pair.Value.Hatches) FitTunnel(hatch, FacingOf(hatch));
 		}
 
 		Room.HatchInfo FacingOf(Room.HatchInfo hatch)
@@ -330,7 +368,8 @@ namespace FreeBuildIVA.Builder
 		{
 			Vector3 position, forward;
 			Entrance(room, out position, out forward);
-			flyer.Go(room.Root.TransformPoint(position), room.Root.rotation * forward, room.Root.rotation * room.Up);
+			flyer.Go(room.Root.TransformPoint(position), room.Root.rotation * forward, room.Root.rotation * room.UpAt(position));
+			flyer.SetUp(room.Root.rotation * room.UpAt(position), room);
 		}
 
 		public override void Update(bool isTyping) { flyer.IsTyping = isTyping; }
@@ -415,6 +454,8 @@ namespace FreeBuildIVA.Builder
 			{
 				if (each.internalModel == null || !each.internalModel.gameObject.activeInHierarchy || ModuleInteriorLayout.On(each) == null || ModuleCabinDevice.IsHidden(each)) continue;
 				rooms.Add(Room.Of(each.internalModel) ?? Room.Create(each.internalModel, each, true));
+				InternalModel core = Ring.LiveCore(each.internalModel);
+				if (core != null && core.gameObject.activeInHierarchy) rooms.Add(Room.Of(core) ?? Room.Create(core, each, true));
 			}
 			Room first = RoomOf(part);
 			if (first == null) { Problem = "That part has no interior to edit"; yield break; }
@@ -432,8 +473,9 @@ namespace FreeBuildIVA.Builder
 			{
 				Vector3 position, forward;
 				Entrance(first, out position, out forward);
-				flyer = Flyer.Create(first.Root.TransformPoint(position), first.Root.rotation * forward, first.Root.rotation * first.Up);
-				flyer.SetGravity(vessel.LandedOrSplashed);
+				flyer = Flyer.Create(first.Root.TransformPoint(position), first.Root.rotation * forward, first.Root.rotation * first.UpAt(position));
+				flyer.SetUp(first.Root.rotation * first.UpAt(position), first);
+				flyer.SetGravity(vessel.LandedOrSplashed || Ring.IsSpinning(first));
 				Camera = flyer.Camera;
 			}
 		}
@@ -558,17 +600,19 @@ namespace FreeBuildIVA.Builder
 
 		public override void GoTo(Room room)
 		{
-			Vector3 position, forward;
+			Vector3 position, forward, up;
 			Entrance(room, out position, out forward);
+			up = room.Root.rotation * room.UpAt(position);
 			position = room.Root.TransformPoint(position);
 			forward = room.Root.rotation * forward;
-			if (!isWalking) { flyer.Go(position, forward, room.Root.rotation * room.Up); return; }
+			if (!isWalking) { flyer.Go(position, forward, up); flyer.SetUp(up, room); return; }
 			KerbalIvaController kerbal = KerbalIvaAddon.Instance.KerbalIva;
 			kerbal.transform.position = position;
 			kerbal.KerbalRigidbody.position = position;
 			kerbal.KerbalRigidbody.velocity = Vector3.zero;
 			FreeIva.FreeIva.SetCurrentPart(room.Model);
-			kerbal.SetCameraOrientation(Quaternion.LookRotation(forward, room.Root.rotation * room.Up));
+			Ring.Hold(kerbal, room);
+			kerbal.SetCameraOrientation(Quaternion.LookRotation(forward, up));
 		}
 
 		public override void Leave(List<Room> rooms, bool hasChanged)

@@ -20,11 +20,13 @@ namespace FreeBuildIVA.Builder
 		Room room;
 		Bounds part;
 		Vector3 up, along, normal, middle; // "middle" is where it's closest to the middle of the cabin
-		float floor, from, to, turn, shift, lookAgainAt;
+		float floor, from, to, turn, shift, moved, lookAgainAt;
 		bool hasFloor;
 		Grabs over, held;
 		float grabbedAt, clickedAt;
 		Vector3 pivot;
+		Quaternion level = Quaternion.identity, here0 = Quaternion.identity; // in a ring, the line is at the player's feet
+		float height; // of their eyes, from the axle
 
 		public bool IsHeld { get { return held != Grabs.Nothing; } }
 		public bool IsOver { get { return over != Grabs.Nothing; } }
@@ -49,8 +51,11 @@ namespace FreeBuildIVA.Builder
 		public static void Plane(Room room, out Vector3 normal, out float shift)
 		{
 			normal = Quaternion.AngleAxis(room.MirrorTurn, room.Up) * Room.NearestAxis(Vector3.Cross(room.Up, room.Front));
-			shift = room.MirrorShift;
+			shift = room.MirrorShift + Middle(room, normal);
 		}
+
+		// A ring is mirrored from one side wall to the other
+		static float Middle(Room room, Vector3 normal) { return room.IsRing ? room.RingMiddle * normal.z : 0; }
 
 		public void Hide()
 		{
@@ -64,14 +69,24 @@ namespace FreeBuildIVA.Builder
 			word = null;
 			if (here == null || here.Model == null || !here.IsReady) { Hide(); return false; }
 			Bounds now = here.PartOf(eye);
-			if (held == Grabs.Nothing && (here != room || now != part || here.MirrorTurn != turn || here.MirrorShift != shift || Time.unscaledTime > lookAgainAt)) { room = here; part = now; Find(); Draw(); }
+			Quaternion turned = here.TurnTo(eye);
+			bool hasWalked = here.IsRing && Quaternion.Angle(turned, here0) > 4;
+			if (held == Grabs.Nothing && (here != room || (now != part && !here.IsRing) || hasWalked || here.MirrorTurn != turn || here.MirrorShift != moved || Time.unscaledTime > lookAgainAt))
+			{
+				room = here;
+				part = now;
+				level = here0 = turned;
+				height = new Vector2(eye.x, eye.y).magnitude;
+				Find();
+				Draw();
+			}
 			if (!hasFloor) { Hide(); return false; }
 			if (!body.activeSelf) body.SetActive(true);
 			body.transform.position = room.Root.position;
-			body.transform.rotation = room.Root.rotation;
+			body.transform.rotation = room.Root.rotation * level;
 
 			// where the mouse points at on the floor
-			Vector3 start = room.Root.InverseTransformPoint(mouse.origin), way = room.Root.InverseTransformDirection(mouse.direction);
+			Vector3 start = Leveled(mouse.origin), way = Quaternion.Inverse(room.Root.rotation * level) * mouse.direction;
 			float down = Vector3.Dot(way, up), far = Mathf.Abs(down) < 0.01f ? -1 : (floor - Vector3.Dot(start, up)) / down;
 			Vector3 at = start + way * far;
 			if (held != Grabs.Nothing)
@@ -101,17 +116,22 @@ namespace FreeBuildIVA.Builder
 			return true;
 		}
 
+		Vector3 Leveled(Vector3 world) { return Quaternion.Inverse(level) * room.Root.InverseTransformPoint(world); }
+
 		// Door sills and rugs are a bit higher than the floor, those don't count as in the way
 		bool IsFree(RaycastHit? hit, float far)
 		{
-			return hit == null || hit.Value.distance > far - 0.05f || Vector3.Dot(room.Root.InverseTransformPoint(hit.Value.point), up) < floor + 0.07f;
+			return hit == null || hit.Value.distance > far - 0.05f || Vector3.Dot(Leveled(hit.Value.point), up) < floor + 0.07f;
 		}
 
 		Grabs Under(Vector3 at, float far)
 		{
 			float a = Vector3.Dot(at - middle, along), b = Mathf.Abs(Vector3.Dot(at, normal) - shift), near = 0.025f + 0.012f * far;
-			if (Mathf.Abs(a - from) < 0.05f + near && b < 0.05f + near) return Grabs.Start;
-			if (Mathf.Abs(a - to) < 0.05f + near && b < 0.05f + near) return Grabs.End;
+			if (!room.IsRing) // there the line goes all the way round, so it can't be turned
+			{
+				if (Mathf.Abs(a - from) < 0.05f + near && b < 0.05f + near) return Grabs.Start;
+				if (Mathf.Abs(a - to) < 0.05f + near && b < 0.05f + near) return Grabs.End;
+			}
 			if (a > from && a < to && (b < near || (b < 0.13f && Mathf.Abs(a - (from + to) / 2) < 0.06f))) return Grabs.Line;
 			return Grabs.Nothing;
 		}
@@ -120,10 +140,10 @@ namespace FreeBuildIVA.Builder
 		{
 			if (held == Grabs.Line)
 			{
-				float wanted = Vector3.Dot(at, normal) - grabbedAt;
+				float zero = Middle(room, normal), wanted = Vector3.Dot(at, normal) - grabbedAt - zero;
 				if (snap) wanted = Mathf.Round(wanted / Settings.SnapStep) * Settings.SnapStep;
 				if (Mathf.Abs(wanted) < 0.025f) wanted = 0; // it likes the middle
-				float center = Vector3.Dot(part.center, normal), reach = Reach(normal);
+				float center = Vector3.Dot(part.center, normal) - zero, reach = Reach(normal);
 				room.MirrorShift = Mathf.Clamp(wanted, center - reach, center + reach);
 				return;
 			}
@@ -153,29 +173,31 @@ namespace FreeBuildIVA.Builder
 			lookAgainAt = Time.unscaledTime + 1;
 			up = room.Up;
 			turn = room.MirrorTurn;
+			moved = room.MirrorShift;
+			Physics.SyncTransforms();
+			if (room.IsRing) FindSpot();
 			Plane(room, out normal, out shift);
 			along = Vector3.Cross(up, normal);
 			middle = part.center + normal * (shift - Vector3.Dot(part.center, normal));
 			const float Step = 0.08f;
-			float half = Reach(along);
+			float half = room.IsRing ? 1.2f : Reach(along);
 			List<Vector2> hits = new List<Vector2>(); // how far along, and how high
 			Dictionary<int, int> levels = new Dictionary<int, int>();
-			Physics.SyncTransforms();
 			for (float a = -half; a <= half; a += Step)
 			{
 				Vector3 place = middle + along * a;
-				if (!part.Contains(place)) continue;
+				if (!room.IsRing && !part.Contains(place)) continue;
 				RaycastHit hit;
-				if (!Physics.Raycast(room.Root.TransformPoint(place), room.Root.TransformDirection(-up), out hit, 4, 1 << Session.PickLayer)) continue;
-				float high = Vector3.Dot(room.Root.InverseTransformPoint(hit.point), up);
+				if (!Physics.Raycast(room.Root.TransformPoint(level * place), room.Root.rotation * (level * -up), out hit, 4, 1 << Session.PickLayer)) continue;
+				float high = Vector3.Dot(Leveled(hit.point), up);
 				hits.Add(new Vector2(a, high));
-				int level = Mathf.RoundToInt(high / 0.04f), count;
-				levels.TryGetValue(level, out count);
-				levels[level] = count + 1;
+				int row = Mathf.RoundToInt(high / 0.04f), count;
+				levels.TryGetValue(row, out count);
+				levels[row] = count + 1;
 			}
 			// the lowest level that's more than a dent is the floor, the rest is furniture
 			int lowest = int.MaxValue;
-			foreach (KeyValuePair<int, int> level in levels) if (level.Value >= Mathf.Max(2, hits.Count / 8) && level.Key < lowest) lowest = level.Key;
+			foreach (KeyValuePair<int, int> row in levels) if (row.Value >= Mathf.Max(2, hits.Count / 8) && row.Key < lowest) lowest = row.Key;
 			hasFloor = lowest != int.MaxValue;
 			if (!hasFloor) return;
 			from = float.MaxValue;
@@ -193,6 +215,28 @@ namespace FreeBuildIVA.Builder
 			to -= 0.06f;
 			if (to - from < 0.3f) hasFloor = false;
 		}
+
+		// The bit of the ring the player is in, turned to lie flat
+		void FindSpot()
+		{
+			RaycastHit hit;
+			Bounds all = room.Bounds;
+			if (Physics.Raycast(room.Root.TransformPoint(level * new Vector3(0, -height, room.RingMiddle)), room.Root.rotation * (level * -up), out hit, 4, 1 << Session.PickLayer))
+			{
+				Vector3 down = -(Quaternion.Inverse(room.Root.rotation) * hit.normal);
+				down.z = 0;
+				if (down.magnitude > 0.5f && Quaternion.Angle(room.TurnTo(down), level) < 15)
+				{
+					Quaternion before = level;
+					level = room.TurnTo(down);
+					foot = (Quaternion.Inverse(level) * (before * new Vector3(0, -height, 0))).x;
+				}
+				else foot = 0;
+			}
+			part = new Bounds(new Vector3(foot, -height, all.center.z), new Vector3(2.4f, 2, all.size.z));
+		}
+
+		float foot; // how far the player is from the middle of a flat floor
 
 		void Draw()
 		{

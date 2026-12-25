@@ -110,12 +110,18 @@ namespace FreeBuildIVA.Builder
 			if (Current != null || part == null) return;
 			ModuleInteriorLayout module = ModuleInteriorLayout.On(part);
 			if (module == null || module.InteriorName == null) return;
+			if (Ring.IsFolded(part))
+			{
+				ScreenMessages.PostScreenMessage("Unfold it first, then there's an interior to edit", 4, ScreenMessageStyle.UPPER_CENTER);
+				return;
+			}
 			if (HighLogic.LoadedSceneIsFlight && part.vessel != FlightGlobals.ActiveVessel)
 			{
 				ScreenMessages.PostScreenMessage("Switch to that ship first to edit its interior", 4, ScreenMessageStyle.UPPER_CENTER);
 				return;
 			}
 			Settings.Load();
+			if (HighLogic.LoadedSceneIsFlight) MouseKey.Free();
 			Current = new GameObject("InteriorBuilder session").AddComponent<Session>();
 			Current.StartCoroutine(Current.Begin(part));
 		}
@@ -510,15 +516,17 @@ namespace FreeBuildIVA.Builder
 		{
 			Vector3 eye = View.transform.position;
 			Room inside = null;
+			Vector3 at = Vector3.zero;
 			float outside = float.MaxValue;
 			foreach (Room room in rooms)
 			{
 				if (room.Model == null) continue;
-				float distance = room.DistanceTo(room.Root.InverseTransformPoint(eye));
-				if (distance == 0 && inside == null) inside = room;
+				Vector3 local = room.Root.InverseTransformPoint(eye);
+				float distance = room.DistanceTo(local);
+				if (distance == 0 && (inside == null || (inside.IsRing && !room.IsRing && room.IsCore))) { inside = room; at = local; }
 				outside = Mathf.Min(outside, distance);
 			}
-			if (inside != null) flyer.SetUp(inside.Root.rotation * inside.Up);
+			if (inside != null) flyer.SetUp(inside.Root.rotation * inside.UpAt(at), inside);
 			if (flyer.Gravity && outside > 1.5f && rooms.Count > 0)
 			{
 				stage.GoTo(Nearest(eye));
@@ -732,7 +740,8 @@ namespace FreeBuildIVA.Builder
 
 		Quaternion TurnOf(Item item, Entry entry)
 		{
-			Pose now = item.Now;
+			LevelFor(item);
+			Pose now = item.Room.Leveled(item.Now);
 			Vector3 normal = entry.Sticks ? now.Rotation * entry.Up : item.Room.Up;
 			return Quaternion.Inverse(Facing(item.Room, normal, entry.Sticks)) * now.Rotation;
 		}
@@ -775,9 +784,11 @@ namespace FreeBuildIVA.Builder
 					if (room != null)
 					{
 						hand.Room = room;
+						Vector3 floating = ray.GetPoint(1.4f);
+						room.Level = room.TurnTo(room.Root.InverseTransformPoint(floating));
 						Quaternion rotation = Facing(room, room.Up, hand.Entry.Sticks) * hand.Turn;
-						Vector3 at = room.Root.InverseTransformPoint(ray.GetPoint(1.4f)) - rotation * (hand.Bounds.center * hand.Scale);
-						hand.Pose = new Pose { Position = at, Rotation = rotation, Scale = hand.Scale };
+						Vector3 at = room.ToLevel(floating) - rotation * (hand.Bounds.center * hand.Scale);
+						hand.Pose = room.Placed(new Pose { Position = at, Rotation = rotation, Scale = hand.Scale });
 						hand.HasTwin = false;
 					}
 				}
@@ -819,7 +830,8 @@ namespace FreeBuildIVA.Builder
 			Room room;
 			if (!surfaces.TryGetValue(hit.collider, out room) || room.Model == null) return;
 			hand.Room = room;
-			Vector3 point = room.Root.InverseTransformPoint(hit.point), normal = (Quaternion.Inverse(room.Root.rotation) * hit.normal).normalized, up = room.Up;
+			room.Level = LevelAt(room, hit.point, hit.normal, IsLoose(hit.collider));
+			Vector3 point = room.ToLevel(hit.point), normal = room.WayToLevel(hit.normal).normalized, up = room.Up;
 			Vector3 axis = Room.NearestAxis(normal);
 			if (Snap && Vector3.Angle(normal, axis) < 14) normal = axis;
 			if (hand.Shape != null && !hand.Shape.IsFlag) { RestStructure(room, point, normal); return; }
@@ -846,13 +858,66 @@ namespace FreeBuildIVA.Builder
 				Vector3 middle = position + center;
 				float half = Vector3.Dot(middle, up) - (Vector3.Dot(position, up) + Lowest(rotation, up));
 				RaycastHit floor;
-				if (Physics.Raycast(room.Root.TransformPoint(middle), room.Root.rotation * -up, out floor, hand.Entry.IsSeat ? 3 : half, 1 << PickLayer)) position += up * (half - floor.distance + (hand.Entry.IsSeat ? hand.Lift : 0) + 0.002f);
+				if (Physics.Raycast(room.ToWorld(middle), room.WayToWorld(-up), out floor, hand.Entry.IsSeat ? 3 : half, 1 << PickLayer)) position += up * (half - floor.distance + (hand.Entry.IsSeat ? hand.Lift : 0) + 0.002f);
 			}
 
 			hand.Pose = new Pose { Position = position, Rotation = rotation, Scale = hand.Scale };
 			hand.CanPlace = true;
 			hand.HasTwin = false;
 			if (Mirror && hand.Item == null) MakeTwinPose(room, position + center);
+			PlaceHand(room);
+		}
+
+		// From how it would stand at the ring's lowest point to where it goes
+		void PlaceHand(Room room)
+		{
+			hand.Pose = room.Placed(hand.Pose);
+			if (hand.HasTwin) hand.TwinPose = room.Placed(hand.TwinPose);
+		}
+
+		// In a ring, things stand flat on the floor below them. That can be one long curve, or storeys that are flat.
+		Quaternion LevelAt(Room room, Vector3 at, Vector3 normal, bool isFurniture)
+		{
+			if (!room.IsRing) return Quaternion.identity;
+			Quaternion level = room.TurnTo(room.Root.InverseTransformPoint(at));
+			if (!isFurniture && IsFloor(room, normal, ref level)) return level;
+			Vector3 up = room.Root.rotation * (level * room.Up);
+			float nearest = float.MaxValue;
+			Vector3 floor = Vector3.zero;
+			foreach (RaycastHit hit in Physics.RaycastAll(at + normal * 0.03f + up * 0.03f, -up, 4, 1 << PickLayer))
+			{
+				if (hit.distance >= nearest || !surfaces.ContainsKey(hit.collider) || IsLoose(hit.collider)) continue;
+				nearest = hit.distance;
+				floor = hit.normal;
+			}
+			if (nearest < float.MaxValue) IsFloor(room, floor, ref level);
+			return level;
+		}
+
+		// Furniture, but not a floor or a wall the player put in
+		bool IsLoose(Collider collider)
+		{
+			Item item;
+			if (!picks.TryGetValue(collider, out item)) return false;
+			Structure shape = item.Gone ? null : Structure.Read(item.Source);
+			return shape == null || shape.IsLadder || shape.IsFlag;
+		}
+
+		static bool IsFloor(Room room, Vector3 normal, ref Quaternion level)
+		{
+			Vector3 down = -(Quaternion.Inverse(room.Root.rotation) * normal);
+			down.z = 0;
+			if (down.magnitude < 0.5f) return false;
+			Quaternion flat = room.TurnTo(down);
+			if (Quaternion.Angle(flat, level) > 15) return false;
+			level = flat;
+			return true;
+		}
+
+		void LevelFor(Item item)
+		{
+			Vector3 at = item.Room.Root.InverseTransformPoint(item.Center);
+			item.Room.Level = LevelAt(item.Room, item.Center, item.Room.Root.rotation * item.Room.UpAt(at), true);
 		}
 
 		// Floors lie flat, walls and ladders stand up
@@ -895,6 +960,7 @@ namespace FreeBuildIVA.Builder
 			hand.CanPlace = true;
 			hand.HasTwin = false;
 			if (Mirror && hand.Item == null) MakeTwinPose(room, pose.Position + pose.Rotation * hand.Bounds.center);
+			PlaceHand(room);
 		}
 
 		// How far it is to the next wall, floor or ceiling, looking past the furniture
@@ -902,7 +968,7 @@ namespace FreeBuildIVA.Builder
 		{
 			Physics.SyncTransforms();
 			float nearest = otherwise;
-			foreach (RaycastHit hit in Physics.RaycastAll(room.Root.TransformPoint(from), room.Root.rotation * way, otherwise, 1 << PickLayer))
+			foreach (RaycastHit hit in Physics.RaycastAll(room.ToWorld(from), room.WayToWorld(way), otherwise, 1 << PickLayer))
 			{
 				if (hit.distance >= nearest || !surfaces.ContainsKey(hit.collider)) continue;
 				Item item;
@@ -915,11 +981,11 @@ namespace FreeBuildIVA.Builder
 		// Never far out of the cabin, for instance through a window
 		static float Inside(Room room, Vector3 from, Vector3 way)
 		{
-			float far = 12;
+			float far = room.IsRing ? 5 : 12;
 			Bounds bounds = room.PartOf(from);
 			for (int i = 0; i < 3; ++i)
 			{
-				if (Mathf.Abs(way[i]) < 0.05f) continue;
+				if (Mathf.Abs(way[i]) < 0.05f || (room.IsRing && i < 2)) continue;
 				float to = ((way[i] > 0 ? bounds.max[i] : bounds.min[i]) - from[i]) / way[i];
 				far = Mathf.Min(far, Mathf.Max(0.05f, to));
 			}
@@ -1037,8 +1103,9 @@ namespace FreeBuildIVA.Builder
 			Structure shape = ShapeInUse;
 			if (shape == null) return;
 			if (hand != null) { hand.Fit = Fits.All; panel.Say("It now reaches from wall to wall wherever you put it"); return; }
-			Pose pose = FitTo(chosen.Room, chosen.Now, ref shape, true, chosen);
-			Replace(chosen, shape, pose);
+			LevelFor(chosen);
+			Pose pose = FitTo(chosen.Room, chosen.Room.Leveled(chosen.Now), ref shape, true, chosen);
+			Replace(chosen, shape, chosen.Room.Placed(pose));
 		}
 
 		public void NextLook()
@@ -1157,6 +1224,7 @@ namespace FreeBuildIVA.Builder
 			item.Put(pose);
 			if (hand.Entry.IsDevice) item.Equip(hand.Item != null && hand.Item.Device != null && !step.HasDevice(hand.Item.Device) ? hand.Item.Device : Device.For(hand.Entry.Source, stage.IsHangar));
 			MakePicks(item);
+			if (sit != null && hand.Room.IsCore) panel.Say("Nobody can sit in the core, so this one is only for show");
 			Pose gone = pose;
 			gone.Gone = true;
 			step.Add(item, gone, pose);
@@ -1227,7 +1295,8 @@ namespace FreeBuildIVA.Builder
 			if (Input.GetKeyDown(KeyCode.DownArrow)) way = IsAlt ? -View.transform.up : -View.transform.forward;
 			if (way == Vector3.zero) return;
 			Room room = chosen.Room;
-			Vector3 local = Room.NearestAxis(Quaternion.Inverse(room.Root.rotation) * way);
+			LevelFor(chosen);
+			Vector3 local = room.Level * Room.NearestAxis(room.WayToLevel(way));
 			Change(pose => { pose.Position += local * (Snap ? Settings.SnapStep : 0.01f); return pose; });
 		}
 
@@ -1291,21 +1360,21 @@ namespace FreeBuildIVA.Builder
 		{
 			float step = Snap ? Settings.TurnStep : 3;
 			if (hand != null) hand.Turn = Quaternion.AngleAxis(way * step, Vector3.up) * hand.Turn;
-			else if (chosen != null) Change(pose => Spun(pose, Quaternion.AngleAxis(way * step, chosen.Room.Up)));
+			else if (chosen != null) { LevelFor(chosen); Change(pose => Spun(pose, Quaternion.AngleAxis(way * step, chosen.Room.Level * chosen.Room.Up))); }
 		}
 
 		public void Tip(bool sideways)
 		{
 			Vector3 axis = sideways ? Vector3.forward : Vector3.right;
 			if (hand != null) hand.Turn = Quaternion.AngleAxis(90, axis) * hand.Turn;
-			else if (chosen != null) Change(pose => Spun(pose, Quaternion.AngleAxis(90, sideways ? chosen.Room.Front : Vector3.Cross(chosen.Room.Up, chosen.Room.Front))));
+			else if (chosen != null) { LevelFor(chosen); Change(pose => Spun(pose, Quaternion.AngleAxis(90, chosen.Room.Level * (sideways ? chosen.Room.Front : Vector3.Cross(chosen.Room.Up, chosen.Room.Front))))); }
 		}
 
 		public void Lift(int way)
 		{
 			float step = Snap ? Settings.SnapStep / 2 : 0.005f;
 			if (hand != null) hand.Lift = Mathf.Clamp(hand.Lift + way * step, -0.5f, 3);
-			else if (chosen != null) Change(pose => { pose.Position += chosen.Room.Up * way * step; return pose; });
+			else if (chosen != null) { LevelFor(chosen); Change(pose => { pose.Position += chosen.Room.Level * chosen.Room.Up * way * step; return pose; }); }
 		}
 
 		public void Resize(int way)
@@ -1576,7 +1645,7 @@ namespace FreeBuildIVA.Builder
 				int count = room.SeatCount;
 				int holds = room.Part == null ? count : room.Part.CrewCapacity;
 				panel.SetWays(room, WaysOut(room), Exits(room));
-				panel.SetSeats("Seats here: " + Ui.Bright(count.ToString()) + "   Crew: " + Ui.Bright(holds.ToString()));
+				panel.SetSeats(room.IsCore ? "People sit in the ring, not in here" : "Seats here: " + Ui.Bright(count.ToString()) + "   Crew: " + Ui.Bright(holds.ToString()));
 			}
 
 			Item item = hand != null ? hand.Item : chosen;

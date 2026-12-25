@@ -31,7 +31,8 @@ namespace FreeBuildIVA.Builder
 		{
 			Origin origin = new Origin { Seat = crew.seat };
 			KerbalIvaController body = Walker == null ? null : Walker.KerbalIva;
-			if (DeviceMenu.IsInside && IsMe(crew) && body != null && body.gameObject.activeInHierarchy && freezer.parent != null && freezer.parent.internalModel != null) origin.Spot = freezer.parent.internalModel.transform.InverseTransformPoint(body.transform.position);
+			Room room = Ring.RoomWith(freezer);
+			if (DeviceMenu.IsInside && IsMe(crew) && body != null && body.gameObject.activeInHierarchy && room != null) origin.Spot = room.Root.InverseTransformPoint(body.transform.position);
 			origins[crew.name] = origin;
 		}
 
@@ -92,14 +93,16 @@ namespace FreeBuildIVA.Builder
 			Walker.Unbuckle(false);
 			if (Walker.buckled) return; // there's no walking in this cabin
 			KerbalIvaController body = Walker.KerbalIva;
-			Room room = freezer.parent == null || freezer.parent.internalModel == null ? null : Room.Of(freezer.parent.internalModel); // the seat can be in another cabin
-			if (room == null) return;
-			Vector3 middle, eye, up = room.Root.rotation * room.Up;
+			Room room = Ring.RoomWith(freezer); // the seat can be in another cabin
+			Item item = room == null ? null : ItemOf(room, freezer);
+			if (item == null) return;
+			Vector3 middle, eye, up = room.Root.rotation * room.UpAt(room.Root.InverseTransformPoint(item.Center));
 			if (!FindSpot(room, freezer, body, up, origin == null || !origin.Spot.HasValue ? (Vector3?)null : room.Root.TransformPoint(origin.Spot.Value), out middle, out eye)) return;
 			FreeIva.FreeIva.SetCurrentPart(room.Model);
 			body.transform.position = eye;
 			body.KerbalRigidbody.position = eye;
 			body.KerbalRigidbody.velocity = Vector3.zero;
+			if (room.IsRing || room.IsCore) Ring.Hold(body, room);
 			Vector3 away = Vector3.ProjectOnPlane(eye - middle, up);
 			if (away.sqrMagnitude > 1e-4f) body.SetCameraOrientation(Quaternion.LookRotation(away, up));
 		}
@@ -121,8 +124,8 @@ namespace FreeBuildIVA.Builder
 				return true;
 			}
 
-			Vector3 first = Vector3.ProjectOnPlane(room.Root.TransformPoint(room.Bounds.center) - middle, up);
-			if (first.magnitude < 0.1f) first = Vector3.ProjectOnPlane(room.Root.rotation * room.Front, up);
+			Vector3 at = room.Root.InverseTransformPoint(middle), first = Vector3.ProjectOnPlane(room.Root.TransformPoint(room.CenterAt(at)) - middle, up);
+			if (first.magnitude < 0.1f) first = Vector3.ProjectOnPlane(room.Root.rotation * room.FrontAt(at), up);
 			first.Normalize();
 			foreach (float further in new[] { 0.1f, 0.35f })
 			{
@@ -247,14 +250,14 @@ namespace FreeBuildIVA.Builder
 			{
 				if (__instance.TargetedSeat != null || __instance.buckled || Session.Current != null || InternalCamera.Instance == null) return;
 				Part cabin = FreeIva.FreeIva.CurrentPart;
-				Room room = cabin == null || cabin.internalModel == null ? null : Room.Of(cabin.internalModel);
-				if (room == null) return;
+				if (cabin == null || cabin.internalModel == null) return;
 				Transform eye = InternalCamera.Instance.transform;
 				Ray ray = new Ray(eye.position, eye.forward);
 				foreach (Part child in cabin.children)
 				{
 					if (child.CrewCapacity == 0 || child.internalModel == null || !ModuleCabinDevice.IsHidden(child)) continue;
-					Item item = ItemOf(room, child);
+					Room room = Ring.RoomWith(child);
+					Item item = room == null ? null : ItemOf(room, child);
 					float distance;
 					if (item == null || !DeviceMenu.Box(ray, item, out distance) || distance > FreeIva.Settings.MaxInteractDistance) continue;
 					if (Freezers.IsBusy(child) || IsFull(child)) continue;

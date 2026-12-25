@@ -6,8 +6,9 @@ using UnityEngine.EventSystems;
 
 namespace FreeBuildIVA.Builder
 {
-	// Inside, a short right click on something that works opens its menu, like it does on parts outside.
-	// Holding the button still looks around.
+	// Inside, a short right click on something that works opens its menu, like it does on parts outside, and the mouse is free
+	// for as long as that's open. Holding the button looks around. With holdToLook off, a right click anywhere else grabs the mouse
+	// or gives it back.
 	[KSPAddon(KSPAddon.Startup.Flight, false)]
 	public class DeviceMenu : MonoBehaviour
 	{
@@ -35,8 +36,8 @@ namespace FreeBuildIVA.Builder
 			if (CameraManager.Instance.currentCameraMode == CameraManager.CameraMode.IVA) FreeIva.FreeIva.EnableInternals();
 		}
 
-		bool isDown, isOurs, wasGrabbed, isGrabbed;
-		float since;
+		bool isDown, isOurs, wasGrabbed, isGrabbed, grabAgain;
+		float since, grabAt;
 		Vector3 start;
 
 		void Start()
@@ -58,9 +59,11 @@ namespace FreeBuildIVA.Builder
 
 		void Update()
 		{
-			if (!IsInside) { isDown = isOurs = false; Freezers.CatchUp(); return; }
+			if (!IsInside) { isDown = isOurs = grabAgain = false; Freezers.CatchUp(); return; }
 			KeepOpen();
 			if (Session.Current != null || FlightDriver.Pause) { isDown = false; return; }
+			if (Input.GetKeyDown(Settings.MouseKey)) grabAgain = false;
+			if (grabAgain && Time.unscaledTime > grabAt && !isOurs && !Input.GetMouseButton(1)) { grabAgain = false; CameraMouseLook.SetMouseLook(true); }
 			if (Input.GetMouseButtonDown(1))
 			{
 				isDown = EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject();
@@ -72,7 +75,10 @@ namespace FreeBuildIVA.Builder
 			{
 				isDown = false;
 				bool hasMoved = !wasGrabbed && (Input.mousePosition - start).magnitude > Furthest;
-				if (Time.unscaledTime - since <= Longest && !hasMoved) Click(start, !wasGrabbed);
+				bool isClick = Time.unscaledTime - since <= Longest && !hasMoved, isOnSomething = isClick && Click(start, !wasGrabbed);
+				grabAgain = !Settings.HoldToLook && isOnSomething && wasGrabbed; // once that menu is closed
+				grabAt = Time.unscaledTime + 0.3f;
+				if (!Settings.HoldToLook && !isOnSomething && !wasGrabbed) CameraMouseLook.SetMouseLook(true);
 			}
 			isGrabbed = CameraMouseLook.MouseLocked;
 		}
@@ -88,30 +94,31 @@ namespace FreeBuildIVA.Builder
 			areShown.SetValue(controller, isOurs = hasOne);
 		}
 
-		// A click that only gives the mouse back doesn't close anything
-		public void Click(Vector3 at, bool canClose = true)
+		// A click that only gives the mouse back doesn't close anything. Returns whether there was something to click on.
+		public bool Click(Vector3 at, bool canClose = true)
 		{
 			UIPartActionController controller = UIPartActionController.Instance;
 			Camera camera = InternalCamera.Instance == null ? null : InternalCamera.Instance.GetComponentInChildren<Camera>();
-			if (controller == null || camera == null) return;
+			if (controller == null || camera == null) return false;
 			Room room;
 			Item item = Find(camera.ScreenPointToRay(at), out room);
 			if (item == null)
 			{
 				if (isOurs && canClose) controller.Deselect(false);
-				return;
+				return false;
 			}
 			if (!item.Device.IsBuilt)
 			{
 				ModuleInteriorLayout module = ModuleInteriorLayout.On(room.Part);
 				ScreenMessages.PostScreenMessage(item.Label + ": " + (item.Device.Done * 100).ToString("0") + "% built" + (module == null || module.Waiting == null ? "" : "\n" + module.Waiting), 5, ScreenMessageStyle.UPPER_CENTER);
-				return;
+				return true;
 			}
 			Part part = Devices.Find(room.Part, item.Device.Id);
-			if (part == null) return;
+			if (part == null) return false;
 			ModuleCabinDevice.On(part).CheckTransfers();
 			Devices.OpenMenu(part);
 			KeepOpen();
+			return true;
 		}
 
 		// The nearest one the ray goes through, if there's no wall in front of it
@@ -123,9 +130,8 @@ namespace FreeBuildIVA.Builder
 			bool isExact = false;
 			foreach (Part part in FlightGlobals.ActiveVessel.parts)
 			{
-				Room room = part.internalModel == null || !part.internalModel.gameObject.activeInHierarchy ? null : Room.Of(part.internalModel);
-				if (room == null) continue;
-				foreach (Item item in room.Items)
+				if (part.internalModel == null || !part.internalModel.gameObject.activeInHierarchy) continue;
+				foreach (Room room in Ring.RoomsIn(part)) foreach (Item item in room.Items)
 				{
 					if (item.Device == null || item.Gone || item.Body == null) continue;
 					float distance;

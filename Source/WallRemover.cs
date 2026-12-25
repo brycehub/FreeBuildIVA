@@ -396,7 +396,7 @@ namespace FreeBuildIVA
 		static bool Spins(FreeIvaHatch hatch)
 		{
 			InternalModuleFreeIva module = InternalModuleFreeIva.GetForModel(hatch.internalModel);
-			return module != null && module.Centrifuge != null;
+			return module != null && module.SecondaryInternalModel != null; // a centrifuge's core stands still, its ring doesn't
 		}
 
 		void Prepare(Side side, float outward, float hatchDepth, Matrix4x4 worldToJoint)

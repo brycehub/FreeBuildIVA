@@ -26,7 +26,7 @@ With [CKAN](https://github.com/KSP-CKAN/CKAN), install FreeIva and Harmony 2. Mo
 
 Not needed, but FreeBuildIVA does more with them:
 
-- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place. The Compact Lab Bench needs Near Future Props.
+- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place. The two lab benches need Near Future Props.
 - [DeepFreeze](https://github.com/linuxgurugamer/DeepFreeze): freezers for the crew, and the Compact Cryopod
 - [MKS](https://github.com/UmbraSpaceIndustries/MKS) or [Extraplanetary Launchpads](https://github.com/taniwha/Extraplanetary-Launchpads): the materials to build equipment in flight
 - [OPT Spaceplane](https://github.com/StoneBlue/OPT_Streamlined): the working elevator and storage room (tested with 3.1.1)
@@ -68,7 +68,9 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 
 **The parts list fills itself** from whatever mods you have: props, the furniture of every cabin, small ship parts and all flags.
 
-**Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu; hold the button to look around. Get in and out of a freezer with Y, like a seat. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
+**Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu; the mouse is free until you close it. Anywhere else a right click grabs the mouse to look around, and the next one frees it. Tab does that too, whatever you point at. Get in and out of a freezer with Y, like a seat. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
+
+**Centrifuges** have two cabins: the ring that spins, and the core in the middle that stands still. In the ring, up is wherever the axle is, and furniture stands flat on the floor below it. You can build while it spins. People sit in the ring; seats in the core are only for show. In flight, unfold it first.
 
 **OPT Spaceplane extras:** the elevator in the J Mobile Lab works, and the STORAGE hatch in the J-SL Mk III Cockpit opens to a storage room with a lift. Both use F.
 
@@ -80,7 +82,7 @@ Interiors are saved with the craft and with ships in flight. A cabin holds as ma
 
 - Made and tested on KSP 1.12.5 with Making History and Breaking Ground.
 - Joining works best between parts of the same size. Between very different ones the wall stays, or a small lip is left.
-- Furniture inside centrifuges can't be edited.
+- Centrifuges: tested with the six from [Station Parts Expansion Redux](https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux). Walls between the core and the next cabin come out if the two are about the same size.
 - Found something broken? [Open an issue](../../issues) with a picture and your `KSP.log`.
 
 ## Building it yourself

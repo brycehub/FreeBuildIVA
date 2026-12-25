@@ -116,7 +116,7 @@ namespace FreeBuildIVA.Builder
 		{
 			if (pivot == null || item == null) return;
 			pivot.transform.position = item.Center;
-			pivot.transform.rotation = item.Room.Root.rotation;
+			pivot.transform.rotation = item.Room.Root.rotation * item.Room.TurnTo(item.Room.Root.InverseTransformPoint(item.Center));
 			if (arrows != null) arrows.transform.position = pivot.transform.position;
 			if (rings != null) rings.transform.position = pivot.transform.position;
 			Grip();

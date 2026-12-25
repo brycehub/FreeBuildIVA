@@ -309,21 +309,24 @@ namespace FreeBuildIVA.Builder
 
 			void Update()
 			{
-				if (transform.rotation != last || transform.lossyScale != lastScale) Fit();
+				if (Turned != last || transform.lossyScale != lastScale) Fit();
 			}
+
+			// in its cabin: a ring takes it round and round
+			Quaternion Turned { get { return Room == null ? transform.rotation : Quaternion.Inverse(Room.Root.rotation) * transform.rotation; } }
 
 			public void Fit()
 			{
 				if (Shape == null) return;
 				if (box == null) box = GetComponent<BoxCollider>();
-				last = transform.rotation;
+				last = Turned;
 				lastScale = transform.lossyScale;
 				Vector3 scale = new Vector3(Mathf.Max(0.01f, Mathf.Abs(lastScale.x)), Mathf.Max(0.01f, Mathf.Abs(lastScale.y)), Mathf.Max(0.01f, Mathf.Abs(lastScale.z)));
 				Vector3 low = Shape.Bounds.min, high = Shape.Bounds.max;
 				if (Shape.GoesOn && Room != null)
 				{
 					// a ladder only when it stands upright, a single rung whichever way it's turned
-					Vector3 up = Room.Root.TransformDirection(Room.Up).normalized;
+					Vector3 up = Room.Root.TransformDirection(Room.UpAt(Room.Root.InverseTransformPoint(transform.position))).normalized;
 					for (int axis = 0; axis < 3; ++axis)
 					{
 						if (Shape.Rungs > 0 && axis != Shape.Up) continue;

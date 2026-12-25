@@ -129,6 +129,18 @@ namespace FreeBuildIVA.Builder
 			}
 		}
 
+		// What was changed in here: in the cabin, and in the still middle of a centrifuge
+		IEnumerable<Layout> InUse
+		{
+			get
+			{
+				string name = InteriorName;
+				Layout layout = Find(name) ?? Only, core = Find(Ring.CoreOf(name));
+				if (layout != null) yield return layout;
+				if (core != null && core != layout) yield return core;
+			}
+		}
+
 		// ---- things in here that work ----
 
 		[KSPField(isPersistant = true)]
@@ -147,8 +159,7 @@ namespace FreeBuildIVA.Builder
 			{
 				if (sites != null) return sites;
 				sites = new List<Change>();
-				Layout layout = Find(InteriorName) ?? Only;
-				if (layout != null) foreach (Change change in layout.Changes) if (change.Kind == ChangeKind.Added && change.Device != null && !change.Device.IsBuilt) sites.Add(change);
+				foreach (Layout layout in InUse) foreach (Change change in layout.Changes) if (change.Kind == ChangeKind.Added && change.Device != null && !change.Device.IsBuilt) sites.Add(change);
 				return sites;
 			}
 		}
@@ -250,6 +261,7 @@ namespace FreeBuildIVA.Builder
 		{
 			if (part == null || part.partInfo == null || part.partInfo.partPrefab == null) return;
 			Layout layout = Find(InteriorName) ?? Only;
+			if (FitFolding(layout)) return;
 			int stock = part.partInfo.partPrefab.CrewCapacity, wanted = CapacityWith(part.partInfo, layout);
 			if (wanted == stock && !changedCapacity) return;
 			changedCapacity = wanted != stock;
@@ -257,6 +269,27 @@ namespace FreeBuildIVA.Builder
 		}
 
 		bool changedCapacity;
+
+		// Station Parts' centrifuges and inflatable cabins hold nobody until they're unfolded, and keep the number for then themselves
+		bool FitFolding(Layout layout)
+		{
+			if (!Settings.SeatsSetCrewCapacity || part.partInfo.partPrefab.CrewCapacity > 0) return false;
+			foreach (PartModule module in part.Modules)
+			{
+				if (module.moduleName != "ModuleDeployableCentrifuge" && module.moduleName != "ModuleDeployableHabitat") continue;
+				int number = part.Modules.IndexOf(module);
+				PartModule stock = number < part.partInfo.partPrefab.Modules.Count ? part.partInfo.partPrefab.Modules[number] : null;
+				if (stock == null || stock.moduleName != module.moduleName) stock = part.partInfo.partPrefab.Modules[module.moduleName];
+				object usual = stock.Fields.GetValue("DeployedCrewCapacity"), now = module.Fields.GetValue("DeployedCrewCapacity");
+				if (!(usual is int) || !(now is int)) return false;
+				int wanted = Mathf.Max(0, (int)usual + (layout == null ? 0 : layout.ExtraSeats)), before = (int)now;
+				if (wanted == before) return true;
+				module.Fields.SetValue("DeployedCrewCapacity", wanted);
+				if (part.CrewCapacity == before && before > 0) part.CrewCapacity = wanted; // it's unfolded
+				return true;
+			}
+			return false;
+		}
 
 		// Crew capacity follows the seats. Folding parts manage their own capacity, so those are left alone.
 		public static int CapacityWith(AvailablePart info, Layout layout)

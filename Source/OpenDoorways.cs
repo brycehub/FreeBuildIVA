@@ -12,7 +12,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("FreeBuildIVA")]
 [assembly: AssemblyVersion(FreeBuildIVA.OpenDoorways.Version + ".0")]
-[assembly: KSPAssembly("FreeBuildIVA", 0, 8, 0)]
+[assembly: KSPAssembly("FreeBuildIVA", 0, 9, 0)]
 [assembly: KSPAssemblyDependency("FreeIva", 0, 2, 0)]
 
 namespace FreeBuildIVA
@@ -20,7 +20,7 @@ namespace FreeBuildIVA
 	[KSPAddon(KSPAddon.Startup.Flight, false)]
 	public class OpenDoorways : MonoBehaviour
 	{
-		public const string Version = "0.8.0";
+		public const string Version = "0.9.0";
 		const int FramesBetweenScans = 5;
 		const int ScansBeforeReport = 40; // gives FreeIva time to finish connecting hatches
 

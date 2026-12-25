@@ -82,9 +82,18 @@ namespace FreeBuildIVA.Builder
 		}
 
 		// Cabins can be joined at odd angles. Whichever one you're in decides which way is down.
-		public void SetUp(Vector3 newUp)
+		public void SetUp(Vector3 newUp, Room room)
 		{
 			newUp.Normalize();
+			// a ring takes you along when it spins, and up changes with every step
+			Transform holder = room.IsRing && room.IsLive ? room.Root : null;
+			if (transform.parent != holder)
+			{
+				transform.SetParent(holder, true);
+				body.interpolation = holder == null ? RigidbodyInterpolation.Interpolate : RigidbodyInterpolation.None;
+			}
+			ring = room.IsRing ? room : null;
+			if (ring != null && (!Gravity || Vector3.Angle(transform.up, newUp) < 60)) { up = newUp; return; } // the rest is done with every step
 			if (Vector3.Angle(up, newUp) < 1) return;
 			up = newUp;
 			if (Gravity) StandUpright();
@@ -185,8 +194,23 @@ namespace FreeBuildIVA.Builder
 			Aim();
 		}
 
+		// Walking along a ring, the floor comes up in front of you. You stay upright on it, and keep looking at the same height.
+		void FollowRing()
+		{
+			if (ring == null || ring.Model == null || !Gravity) return;
+			Vector3 now = ring.Root.rotation * ring.UpAt(ring.Root.InverseTransformPoint(transform.position));
+			if (Vector3.Angle(transform.up, now) > 60) return;
+			Quaternion turn = Quaternion.FromToRotation(transform.up, now);
+			body.rotation = turn * transform.rotation;
+			body.velocity = turn * body.velocity;
+			up = now;
+		}
+
+		Room ring;
+
 		void FixedUpdate()
 		{
+			FollowRing();
 			float step = Time.fixedDeltaTime;
 			IsAtLadder = Gravity && holding > 0;
 			// the same as FreeIva: up or down grabs hold, jumping lets go
