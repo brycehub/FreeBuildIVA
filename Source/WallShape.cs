@@ -217,7 +217,12 @@ namespace FreeBuildIVA
 			SliceDepth -= 0.015f;
 		}
 
-		public void SliceAt(float depth) { SliceDepth = depth; }
+		public void SliceAt(float depth) { SliceDepth = depth; stepBack = 0; }
+
+		// Further in than the wall needs, to have more room for a slope. What's on the wall still goes by where the wall starts.
+		public void StepBack(float by) { SliceDepth -= by - stepBack; stepBack = by; }
+		public float WallStart { get { return SliceDepth + stepBack; } }
+		float stepBack;
 
 		// Whether slicing here would leave part of the wall, a step or a trim, standing in the way through
 		public bool LeavesStanding(float depth, Opening way)

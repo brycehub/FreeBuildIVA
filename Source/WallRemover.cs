@@ -38,6 +38,7 @@ namespace FreeBuildIVA
 			public FreeIvaHatch Hatch;
 			public Interior Interior;
 			public EndView View;
+			public Opening Region; // what gets cut out here, if that's more than the opening
 			public Matrix4x4 InteriorToJoint;
 			public GameObject Lining;
 			public readonly List<GameObject> HiddenHatch = new List<GameObject>();
@@ -72,6 +73,7 @@ namespace FreeBuildIVA
 			public Color32[] Colors;
 			public int[][] Triangles;
 			public bool[] CanCopyLook; // for each material: solid enough to use on the lining
+			public bool[] HasLight; // for each material: whether its lighting is painted on
 			public Vector3[] Points, JointNormals; // vertices in joint space
 			public MeshCut Cut;
 			public List<int>[] NewTriangles;
@@ -279,6 +281,37 @@ namespace FreeBuildIVA
 						foreach (Segment line in found.Rims[side]) DebugText += string.Format("rim {0:0.000},{1:0.000} {2:0.000},{3:0.000} faces {4:0.0},{5:0.0} look {6} near {7}{8}\n", line.X0, line.Y0, line.X1, line.Y1, line.FaceX, line.FaceY, line.Look, view.IsNearHatch(line.X0, line.Y0), view.IsNearHatch((line.X0 + line.X1) / 2, (line.Y0 + line.Y1) / 2));
 					}
 				}
+				Taper taper = a1.IsChamber || b1.IsChamber ? null : Taper.Find(found, outlineA, outlineB);
+				if (taper != null)
+				{
+					// more room makes for a gentler slope
+					StepBack(0, a1, piecesA, taper.Shapes[0]);
+					StepBack(1, b1, piecesB, taper.Shapes[1]);
+					List<Segment> longA = LongOutline(0, a1, piecesA, ref backsA), longB = LongOutline(1, b1, piecesB, ref backsB);
+					Opening longer = Opening.Find(longA, longB);
+					Taper gentle = longer == null ? null : Taper.Find(longer, longA, longB);
+					if (gentle != null) { taper = gentle; found = longer; outlineA = longA; outlineB = longB; }
+					else
+					{
+						a1.StepBack(0);
+						b1.StepBack(0);
+						outlineA = Outline(0, a1, piecesA, out backsA);
+						outlineB = Outline(1, b1, piecesB, out backsB);
+					}
+					sizes += ", tapered from " + a1.SliceDepth.ToString("0.00") + " to " + b1.SliceDepth.ToString("0.00");
+					linings = Lining.Make(taper, a1, b1, outlineA, outlineB, line => PictureOf(line.Look, line.Side == 0 ? piecesA : piecesB));
+					joint.A.Region = taper.Shapes[0];
+					joint.B.Region = taper.Shapes[1];
+					CutAll(piecesA, found, a1, outlineA, joint.A.Region);
+					CutAll(piecesB, found, b1, outlineB, joint.B.Region);
+					AddBacks(linings[0], a1, piecesA, backsA, found);
+					AddBacks(linings[1], b1, piecesB, backsB, found);
+					found.ForgetDetails();
+					foreach (Opening shape in taper.Shapes) shape.ForgetDetails();
+					reason = sizes;
+					opening = found;
+					return;
+				}
 				EndPiece endA = a1.IsChamber && found.IsCompartment ? TakeEnd(a1, piecesA, found) : null, endB = b1.IsChamber && found.IsCompartment ? TakeEnd(b1, piecesB, found) : null;
 				if (endA != null || endB != null) sizes += ", with its own end";
 				linings = Lining.Make(found, a1, b1, outlineA, outlineB, endA, endB);
@@ -328,7 +361,7 @@ namespace FreeBuildIVA
 				{
 					foreach (Piece piece in pieces) Place(piece);
 					List<Back> backs;
-					CutAll(pieces, joint.Opening, side.View, Outline(0, side.View, pieces, out backs));
+					CutAll(pieces, joint.Opening, side.View, Outline(0, side.View, pieces, out backs), side.Region);
 				});
 				while (!task.Done) yield return null;
 				if (task.Error != null) OpenDoorways.Log("could not redo a wall: " + task.Error);
@@ -416,6 +449,7 @@ namespace FreeBuildIVA
 				piece.Materials = renderer.sharedMaterials;
 				piece.Prop = PropOf(filter.transform, props);
 				piece.CanCopyLook = Array.ConvertAll(piece.Materials, IsSolidLooking);
+				piece.HasLight = Array.ConvertAll(piece.Materials, m => m != null && m.HasProperty("_LightMap") && m.GetTexture("_LightMap") != null);
 				piece.Pictures = Array.ConvertAll(piece.Materials, m => IsSolidLooking(m) ? TextureReader.Read(m) : null);
 				piece.IsVisible = renderer.shadowCastingMode != ShadowCastingMode.ShadowsOnly && !IsMask(piece.Materials);
 				pieces.Add(piece);
@@ -622,6 +656,54 @@ namespace FreeBuildIVA
 			}
 		}
 
+		// Goes back into the cabin for as long as it keeps the same shape
+		static void StepBack(int side, EndView view, List<Piece> pieces, Opening shape)
+		{
+			const float Step = 0.03f, Most = 0.24f;
+			float wall = view.SliceDepth, best = 0;
+			for (float back = Step; back <= Most + 1e-4f; back += Step)
+			{
+				List<Segment> outline = PlainOutline(side, view, wall - back, pieces);
+				if (!Slicer.IsClosedAround(outline)) break;
+				Opening there = Opening.FindAlone(outline, side, true);
+				if (there == null || !there.IsLike(shape)) break;
+				best = back;
+			}
+			view.StepBack(best);
+		}
+
+		// The outline further back in the cabin, knowing how the surfaces really go on from there to the wall
+		static List<Segment> LongOutline(int side, EndView view, List<Piece> pieces, ref List<Back> furniture)
+		{
+			float room = view.WallStart - view.SliceDepth;
+			if (room < 0.02f) return Outline(side, view, pieces, out furniture);
+			List<Segment> outline = Slice(side, view, view.SliceDepth, pieces), atWall = Slice(side, view, view.WallStart, pieces);
+			Slicer.DropOuterSkins(outline);
+			furniture = Slicer.TakeFurniture(outline);
+			foreach (Back back in furniture) back.Depth = view.SliceDepth;
+			foreach (Segment line in outline)
+			{
+				float x = (line.X0 + line.X1) * 0.5f, y = (line.Y0 + line.Y1) * 0.5f;
+				Vector2 expected = (line.UV0 + line.UV1) * 0.5f - line.UVInwards * room;
+				foreach (Segment there in atWall)
+				{
+					if (there.Look != line.Look || there.DistanceTo(x, y) > 0.008f || there.FaceX * line.FaceX + there.FaceY * line.FaceY < 0.95f) continue;
+					float dx = there.X1 - there.X0, dy = there.Y1 - there.Y0, length = dx * dx + dy * dy;
+					float t = length < 1e-9f ? 0 : ((x - there.X0) * dx + (y - there.Y0) * dy) / length;
+					if ((there.UV0 + (there.UV1 - there.UV0) * t - expected).magnitude > 0.012f) continue;
+					line.Onwards = room;
+					break;
+				}
+			}
+			return outline;
+		}
+
+		static Picture PictureOf(int look, List<Piece> pieces)
+		{
+			Picture[] pictures = look / 64 < pieces.Count ? pieces[look / 64].Pictures : null;
+			return pictures != null && look % 64 < pictures.Length ? pictures[look % 64] : null;
+		}
+
 		static List<Segment> PlainOutline(int side, EndView view, float depth, List<Piece> pieces)
 		{
 			List<Segment> outline = Slice(side, view, depth, pieces);
@@ -655,7 +737,7 @@ namespace FreeBuildIVA
 			float o = view.Outward;
 			EndPiece end = new EndPiece();
 			Vector3[] at = new Vector3[3], normals = new Vector3[3];
-			Vector2[] uv = new Vector2[3];
+			Vector2[] uv = new Vector2[3], light = new Vector2[3];
 			for (int i = 0; i < pieces.Count; ++i)
 			{
 				Piece piece = pieces[i];
@@ -671,6 +753,7 @@ namespace FreeBuildIVA
 						{
 							at[k] = piece.Points[triangles[t + k]];
 							uv[k] = piece.UV[triangles[t + k]];
+							light[k] = Has(piece.UV2, piece) ? piece.UV2[triangles[t + k]] : Vector2.zero;
 							deepest = Math.Min(deepest, at[k].z * o);
 							furthest = Math.Max(furthest, at[k].z * o);
 						}
@@ -683,7 +766,7 @@ namespace FreeBuildIVA
 						if (distance > 0.02f || distance < -0.06f) continue; // boxes on the wall that's gone don't belong to it
 						if (facing.x * facing.x + facing.y * facing.y > 0.1f && opening.DistanceAt(middle.x + facing.x * 0.03f, middle.y + facing.y * 0.03f) > distance + 0.006f) continue;
 						for (int k = 0; k < 3; ++k) normals[k] = piece.JointNormals != null ? piece.JointNormals[triangles[t + k]] : facing;
-						end.Add(i * 64 + s, o, from, to, at, normals, uv);
+						end.Add(i * 64 + s, o, from, to, at, normals, uv, light);
 					}
 				}
 			}
@@ -700,22 +783,22 @@ namespace FreeBuildIVA
 				for (int s = 0; s < piece.Triangles.Length; ++s)
 				{
 					int look = s < piece.CanCopyLook.Length && piece.CanCopyLook[s] ? i * 64 + s : -1;
-					Slicer.Add(outline, side, view.Outward, depth, look, piece.Points, piece.Triangles[s], piece.UV, piece.JointNormals);
+					Slicer.Add(outline, side, view.Outward, depth, look, piece.Points, piece.Triangles[s], piece.UV, piece.JointNormals, s < piece.HasLight.Length && piece.HasLight[s] && Has(piece.UV2, piece) ? piece.UV2 : null);
 				}
 			}
 			return outline;
 		}
 
 		// Things that only made sense with a wall behind them go with it
-		static void RemoveProps(List<Piece> pieces, Opening opening, EndView view)
+		static void RemoveProps(List<Piece> pieces, Opening opening, EndView view, Opening region)
 		{
 			foreach (Piece piece in pieces)
 			{
 				Prop prop = piece.Prop;
 				if (prop == null || prop.IsRemoved || prop.IsHatch) continue;
 				float deepest = Math.Min(prop.Low.z * view.Outward, prop.High.z * view.Outward), furthest = Math.Max(prop.Low.z * view.Outward, prop.High.z * view.Outward);
-				float inside = -opening.DistanceAt((prop.Low.x + prop.High.x) * 0.5f, (prop.Low.y + prop.High.y) * 0.5f);
-				bool wallMounted = deepest > view.SliceDepth - WallMounted && inside > -0.04f;
+				float inside = -opening.DistanceAt((prop.Low.x + prop.High.x) * 0.5f, (prop.Low.y + prop.High.y) * 0.5f), onWall = -region.DistanceAt((prop.Low.x + prop.High.x) * 0.5f, (prop.Low.y + prop.High.y) * 0.5f);
+				bool wallMounted = deepest > view.WallStart - WallMounted && onWall > -0.04f;
 				bool inTheWay = furthest > view.WallDepth - 0.1f && inside > InTheWay;
 				prop.IsRemoved = wallMounted || inTheWay;
 			}
@@ -744,28 +827,33 @@ namespace FreeBuildIVA
 				foreach (Vector3 p in piece.Points) corners.Add(new Vector2(p.x, p.y));
 				List<Vector2> shape = Slicer.Hull(corners);
 				if (shape.Count < 3 || !IsInside(shape, opening)) continue;
-				lining.AddBack(new Back { Shape = shape, Look = i * 64, Depth = depth, UV = UsualColour(piece) }, view.Outward);
+				Vector2 light, usual = UsualColour(piece, out light);
+				lining.AddBack(new Back { Shape = shape, Look = i * 64, Depth = depth, UV = usual, Light = light }, view.Outward);
 			}
 		}
 
 		// Finds a spot on the texture that's typical of the whole thing, neither its darkest corner nor its brightest
-		static Vector2 UsualColour(Piece piece)
+		static Vector2 UsualColour(Piece piece, out Vector2 light)
 		{
+			light = Has(piece.UV2, piece) ? piece.UV2[0] : Vector2.zero;
 			if (!Has(piece.UV, piece)) return Vector2.zero;
 			Picture picture = piece.Pictures[0];
 			if (picture == null) return piece.UV[0];
-			List<KeyValuePair<float, Vector2>> spots = new List<KeyValuePair<float, Vector2>>();
+			List<KeyValuePair<float, int>> spots = new List<KeyValuePair<float, int>>();
 			int[] triangles = piece.Triangles[0];
 			for (int t = 0; t + 2 < triangles.Length; t += 3)
 			{
-				Vector2 uv = (piece.UV[triangles[t]] + piece.UV[triangles[t + 1]] + piece.UV[triangles[t + 2]]) * (1f / 3);
-				Vector3 c = picture.At(uv);
-				spots.Add(new KeyValuePair<float, Vector2>(c.x + c.y + c.z, uv));
+				Vector3 c = picture.At(Center(piece.UV, triangles, t));
+				spots.Add(new KeyValuePair<float, int>(c.x + c.y + c.z, t));
 			}
 			if (spots.Count == 0) return piece.UV[0];
 			spots.Sort((a, b) => a.Key.CompareTo(b.Key));
-			return spots[spots.Count / 2].Value;
+			int usual = spots[spots.Count / 2].Value;
+			if (Has(piece.UV2, piece)) light = Center(piece.UV2, triangles, usual);
+			return Center(piece.UV, triangles, usual);
 		}
+
+		static Vector2 Center(Vector2[] uv, int[] triangles, int t) { return (uv[triangles[t]] + uv[triangles[t + 1]] + uv[triangles[t + 2]]) * (1f / 3); }
 
 		static bool IsInside(List<Vector2> shape, Opening opening)
 		{
@@ -809,16 +897,17 @@ namespace FreeBuildIVA
 			return result;
 		}
 
-		static void CutAll(List<Piece> pieces, Opening opening, EndView view, List<Segment> outline)
+		static void CutAll(List<Piece> pieces, Opening opening, EndView view, List<Segment> outline, Opening region = null)
 		{
-			RemoveProps(pieces, opening, view);
+			RemoveProps(pieces, opening, view, region ?? opening);
+			if (region != null) opening = region;
 			for (int i = 0; i < pieces.Count; ++i)
 			{
 				Piece piece = pieces[i];
 				if (piece.IsHatch) continue;
 				bool solid = piece.Collider != null;
 				if (solid) piece.Cut = new MeshCut(opening, view.Outward, view.SliceDepth - 0.1f, 0.05f, piece.Points, 0.1f);
-				else piece.Cut = new MeshCut(opening, view.Outward, view.SliceDepth, 0.0015f, piece.Points, SmallestEdge);
+				else piece.Cut = new MeshCut(opening, view.Outward, view.SliceDepth, region != null ? 0.03f : 0.0015f, piece.Points, SmallestEdge);
 
 				piece.NewTriangles = new List<int>[piece.Triangles.Length];
 				for (int s = 0; s < piece.Triangles.Length; ++s)
@@ -951,6 +1040,7 @@ namespace FreeBuildIVA
 			mesh.normals = normals;
 			mesh.tangents = tangents;
 			mesh.uv = lining.UV.ToArray();
+			mesh.uv2 = lining.Light.ToArray();
 			mesh.subMeshCount = lining.Triangles.Count;
 			Material[] materials = new Material[lining.Triangles.Count];
 			int n = 0;

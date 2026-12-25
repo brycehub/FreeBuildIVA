@@ -16,10 +16,13 @@ namespace FreeBuildIVA
 		public float FaceX, FaceY; // the direction that's open space
 		public int Look = -1; // which mesh it came from, or -1 if that has nothing worth copying
 		public Vector2 UV0, UV1; // texture position at each end
+		public Vector2 Light0, Light1; // the same in the second layer, where some cabins have their lighting painted on
+		public bool HasLight;
 		public Vector2 UVInwards; // how that changes per metre going into the cabin
 		public float Reach; // how far into the cabin that holds
 		public bool Repeats; // whether there's enough of it to repeat. If not, it gets stretched.
 		public float Back; // how far behind the slice the texture restarts. Everything after that point is a mirror image.
+		public float Onwards; // how far the real surface goes on past the slice, with the same pattern
 		public Vector3 Normal0, Normal1;
 
 		// How much shorter it is straight across than level, as the strips see it
@@ -49,6 +52,16 @@ namespace FreeBuildIVA
 			return height < 1e-7f ? TX0 : TX0 + (TX1 - TX0) * (y - TY0) / height;
 		}
 
+		// Texture position for a panel that starts here and is "length" long, part of the way along it. Past the slice there may
+		// still be some of the real pattern, and that gets stretched over all of it. If not, it's the cabin's own pattern again.
+		public Vector2 PanelAt(float along, float share, float length)
+		{
+			if (Onwards > 0.02f) return UV0 + (UV1 - UV0) * along - UVInwards * (Math.Min(Onwards, length) * share);
+			return TextureAt(along, Back + share * (Repeats ? length : Math.Min(length, Reach * 0.999f)));
+		}
+
+		public Vector2 LightAt(float along) { return Light0 + (Light1 - Light0) * along; }
+
 		public float DistanceTo(float x, float y) { return Distance(x, y, X0, Y0, X1, Y1); }
 
 		public static float Distance(float x, float y, float x0, float y0, float x1, float y1)
@@ -63,7 +76,7 @@ namespace FreeBuildIVA
 	static class Slicer
 	{
 		// Adds the outline of a mesh where it crosses the slice
-		public static void Add(List<Segment> result, int side, float outward, float depth, int look, Vector3[] points, int[] triangles, Vector2[] uv, Vector3[] normals)
+		public static void Add(List<Segment> result, int side, float outward, float depth, int look, Vector3[] points, int[] triangles, Vector2[] uv, Vector3[] normals, Vector2[] light = null)
 		{
 			bool hasUV = uv != null && uv.Length == points.Length, hasNormals = normals != null && normals.Length == points.Length;
 			for (int t = 0; t + 2 < triangles.Length; t += 3)
@@ -94,6 +107,12 @@ namespace FreeBuildIVA
 				Vector3 facing = new Vector3(segment.FaceX, segment.FaceY, 0);
 				segment.Normal0 = hasNormals ? Blend(normals[a], normals[b], u, facing) : facing;
 				segment.Normal1 = hasNormals ? Blend(normals[a], normals[c], v, facing) : facing;
+				if (light != null && light.Length == points.Length)
+				{
+					segment.HasLight = true;
+					segment.Light0 = light[a] + (light[b] - light[a]) * u;
+					segment.Light1 = light[a] + (light[c] - light[a]) * v;
+				}
 				if (hasUV)
 				{
 					segment.UV0 = uv[a] + (uv[b] - uv[a]) * u;
@@ -192,7 +211,7 @@ namespace FreeBuildIVA
 					corners.Add(new Vector2(s.X1, s.Y1));
 				}
 				List<Vector2> hull = Hull(corners);
-				if (hull.Count >= 3) backs.Add(new Back { Shape = hull, Look = chain[0].Look, UV = chain[0].UV0 });
+				if (hull.Count >= 3) backs.Add(new Back { Shape = hull, Look = chain[0].Look, UV = chain[0].UV0, Light = chain[0].Light0 });
 			}
 			outline.RemoveAll(taken.Contains);
 			return backs;
@@ -277,6 +296,49 @@ namespace FreeBuildIVA
 			return i;
 		}
 
+		// Joins loose ends that are close together, so that a crack in the model can't cut a room in two
+		public static List<Segment> CloseCracks(List<Segment> outline)
+		{
+			const float Widest = 0.15f;
+			Dictionary<Vector2, List<Segment>> corners = new Dictionary<Vector2, List<Segment>>();
+			foreach (Segment s in outline)
+			{
+				foreach (Vector2 end in new[] { new Vector2(s.X0, s.Y0), new Vector2(s.X1, s.Y1) })
+				{
+					List<Segment> there;
+					if (!corners.TryGetValue(end, out there)) corners.Add(end, there = new List<Segment>());
+					there.Add(s);
+				}
+			}
+			List<Vector2> loose = new List<Vector2>();
+			foreach (KeyValuePair<Vector2, List<Segment>> corner in corners) if (corner.Value.Count == 1) loose.Add(corner.Key);
+			List<Segment> result = new List<Segment>(outline);
+			while (loose.Count > 1)
+			{
+				int one = -1, two = -1;
+				float nearest = Widest;
+				for (int i = 0; i < loose.Count; ++i)
+				{
+					for (int k = i + 1; k < loose.Count; ++k)
+					{
+						float distance = (loose[i] - loose[k]).magnitude;
+						if (distance >= nearest || corners[loose[i]][0] == corners[loose[k]][0]) continue;
+						nearest = distance;
+						one = i;
+						two = k;
+					}
+				}
+				if (one < 0) break;
+				Vector2 a = loose[one], b = loose[two], along = (b - a) * (1 / Math.Max(1e-6f, nearest));
+				Segment first = corners[a][0], second = corners[b][0];
+				float x = first.FaceX + second.FaceX, y = first.FaceY + second.FaceY, facing = -along.y * x + along.x * y < 0 ? -1 : 1;
+				result.Add(new Segment { Side = first.Side, X0 = a.x, Y0 = a.y, X1 = b.x, Y1 = b.y, FaceX = -along.y * facing, FaceY = along.x * facing, Look = -1 });
+				loose.RemoveAt(two);
+				loose.RemoveAt(one);
+			}
+			return result;
+		}
+
 		// Whether there's a surface facing the hatch whichever way you look from it
 		public static bool IsClosedAround(List<Segment> outline)
 		{
@@ -359,7 +421,7 @@ namespace FreeBuildIVA
 	{
 		public List<Vector2> Shape;
 		public int Look;
-		public Vector2 UV; // one spot of the texture, used all over
+		public Vector2 UV, Light; // one spot of the texture, used all over
 		public float Depth;
 	}
 
@@ -438,8 +500,9 @@ namespace FreeBuildIVA
 		}
 
 		// The shape of just one cabin's compartment
-		public static Opening FindAlone(List<Segment> outline, int side)
+		public static Opening FindAlone(List<Segment> outline, int side, bool isPatched = false)
 		{
+			if (isPatched) outline = Slicer.CloseCracks(outline);
 			List<Segment> twin = new List<Segment>();
 			foreach (Segment s in outline) twin.Add(new Segment { Side = 1 - side, X0 = s.X0, Y0 = s.Y0, X1 = s.X1, Y1 = s.Y1, FaceX = s.FaceX, FaceY = s.FaceY, Look = -1 });
 			return side == 0 ? Find(outline, twin, true, true) : Find(twin, outline, true, true);
@@ -458,6 +521,15 @@ namespace FreeBuildIVA
 				for (int i = 0; i < hull.Count; ++i) { Vector2 p = hull[i], q = hull[(i + 1) % hull.Count]; area += p.x * q.y - q.x * p.y; }
 				return Area / Math.Max(1e-4f, Math.Abs(area) * 0.5f);
 			}
+		}
+
+		// Whether two shapes are the same, give or take a centimetre
+		public bool IsLike(Opening other)
+		{
+			const float Close = 0.012f;
+			if (Math.Abs(Area - other.Area) > other.Area * 0.02f) return false;
+			foreach (Edge edge in Edges) if (Math.Abs(other.DistanceAt((edge.X0 + edge.X1) * 0.5f, (edge.Y0 + edge.Y1) * 0.5f)) > Close) return false;
+			return true;
 		}
 
 		// The cabin's own surfaces next to a hole that a hatch used to fill
@@ -820,7 +892,7 @@ namespace FreeBuildIVA
 			}
 		}
 
-		static float Size(Edge e) { return (float)Math.Sqrt((e.X1 - e.X0) * (e.X1 - e.X0) + (e.Y1 - e.Y0) * (e.Y1 - e.Y0)); }
+		public static float Size(Edge e) { return (float)Math.Sqrt((e.X1 - e.X0) * (e.X1 - e.X0) + (e.Y1 - e.Y0) * (e.Y1 - e.Y0)); }
 
 		const float Close = 0.03f, Touching = 0.006f;
 
@@ -1002,26 +1074,26 @@ namespace FreeBuildIVA
 	class EndPiece
 	{
 		public readonly List<Vector3> Points = new List<Vector3>(), Normals = new List<Vector3>();
-		public readonly List<Vector2> UV = new List<Vector2>();
+		public readonly List<Vector2> UV = new List<Vector2>(), Light = new List<Vector2>(); // the second one is painted-on lighting
 		public readonly Dictionary<int, List<int>> Triangles = new Dictionary<int, List<int>>(); // by look
 		public List<Vector2> Mouth; // its shape right at the end
 		public float Depth; // where it ends
 		public float Shift; // how far out it goes
 		public string Report = ""; // for testing
 
-		class Corner { public Vector3 At, Normal; public Vector2 UV; }
+		class Corner { public Vector3 At, Normal; public Vector2 UV, Light; }
 
 		// Adds a triangle, or as much of it as is between two depths
-		public void Add(int look, float outward, float from, float to, Vector3[] at, Vector3[] normals, Vector2[] uv)
+		public void Add(int look, float outward, float from, float to, Vector3[] at, Vector3[] normals, Vector2[] uv, Vector2[] light)
 		{
 			List<Corner> shape = new List<Corner>();
-			for (int i = 0; i < 3; ++i) shape.Add(new Corner { At = at[i], Normal = normals[i], UV = uv[i] });
+			for (int i = 0; i < 3; ++i) shape.Add(new Corner { At = at[i], Normal = normals[i], UV = uv[i], Light = light[i] });
 			shape = Clip(Clip(shape, outward, -from), -outward, to);
 			if (shape.Count < 3) return;
 			List<int> triangles;
 			if (!Triangles.TryGetValue(look, out triangles)) Triangles.Add(look, triangles = new List<int>());
 			int first = Points.Count;
-			foreach (Corner c in shape) { Points.Add(c.At); Normals.Add(c.Normal.normalized); UV.Add(c.UV); }
+			foreach (Corner c in shape) { Points.Add(c.At); Normals.Add(c.Normal.normalized); UV.Add(c.UV); Light.Add(c.Light); }
 			for (int i = 2; i < shape.Count; ++i) { triangles.Add(first); triangles.Add(first + i - 1); triangles.Add(first + i); }
 		}
 
@@ -1037,7 +1109,7 @@ namespace FreeBuildIVA
 				if ((da > 0 && db < 0) || (da < 0 && db > 0))
 				{
 					float t = da / (da - db);
-					kept.Add(new Corner { At = a.At + (b.At - a.At) * t, Normal = a.Normal + (b.Normal - a.Normal) * t, UV = a.UV + (b.UV - a.UV) * t });
+					kept.Add(new Corner { At = a.At + (b.At - a.At) * t, Normal = a.Normal + (b.Normal - a.Normal) * t, UV = a.UV + (b.UV - a.UV) * t, Light = a.Light + (b.Light - a.Light) * t });
 				}
 			}
 			return kept;
@@ -1079,7 +1151,7 @@ namespace FreeBuildIVA
 	{
 		public readonly List<Vector3> Points = new List<Vector3>();
 		public readonly List<Vector3> Normals = new List<Vector3>();
-		public readonly List<Vector2> UV = new List<Vector2>();
+		public readonly List<Vector2> UV = new List<Vector2>(), Light = new List<Vector2>(); // the second one is painted-on lighting
 		public readonly Dictionary<int, List<int>> Triangles = new Dictionary<int, List<int>>(); // by look
 		public readonly List<Vector3> SolidPoints = new List<Vector3>(); // what kerbals bump into
 		public readonly List<int> SolidTriangles = new List<int>();
@@ -1159,6 +1231,7 @@ namespace FreeBuildIVA
 						lining.Points.Add(new Vector3(corner.x, corner.y, depth));
 						lining.Normals.Add(facing);
 						lining.UV.Add(look == null ? Vector2.zero : look.UV0);
+						lining.Light.Add(look == null ? Vector2.zero : look.Light0);
 					}
 					Quad(lining.Points, lining.TrianglesFor(look == null ? -1 : look.Look), first, facing);
 				}
@@ -1205,6 +1278,216 @@ namespace FreeBuildIVA
 			return depth;
 		}
 
+		// ---- from one shape to another ----
+
+		// "pictureOf" gives the texture of a surface, to see which of the two cabins' surfaces can be carried on best
+		public static Lining[] Make(Taper taper, EndView a, EndView b, List<Segment> outlineA, List<Segment> outlineB, Func<Segment, Picture> pictureOf)
+		{
+			const int Floor = 0, Ceiling = 1, Walls = 2; // walls each go by themselves
+			const float Narrow = 0.03f;
+			Lining[] linings = { new Lining(), new Lining() };
+			List<Segment>[] outlines = { outlineA, outlineB };
+			float[] z = { a.SliceDepth * a.Outward, b.SliceDepth * b.Outward };
+			int count = taper.Ribs.Count;
+			Vector3[][] panels = new Vector3[count][];
+			Vector3[] facing = new Vector3[count];
+			Segment[][] looks = new Segment[count][];
+			int[] groups = new int[count];
+			float[][] rough = { new float[count + Walls], new float[count + Walls] };
+			for (int i = 0; i < count; ++i)
+			{
+				Taper.Rib one = taper.Ribs[i], two = taper.Ribs[(i + 1) % count];
+				Vector3[] p = panels[i] = new[] { new Vector3(one.A.x, one.A.y, z[0]), new Vector3(two.A.x, two.A.y, z[0]), new Vector3(one.B.x, one.B.y, z[1]), new Vector3(two.B.x, two.B.y, z[1]) };
+				Vector2 along = two.A - one.A + two.B - one.B;
+				Vector3 inwards = new Vector3(-along.y, along.x, 0).normalized; // they go around anticlockwise
+				Vector3 normal = Vector3.Cross(p[1] - p[0] + p[3] - p[2], p[2] - p[0] + p[3] - p[1]).normalized;
+				facing[i] = Vector3.Dot(normal, inwards) < 0 ? normal * -1 : normal;
+				groups[i] = inwards.y > 0.92f || inwards.y < -0.92f ? (IsHigh(p, taper) ? Ceiling : Floor) : Math.Abs(inwards.y) > 0.7f && IsHigh(p, taper) ? Ceiling : Walls + i;
+
+				looks[i] = new[] { NearestFacing(outlines[0], (p[0] + p[1]) * 0.5f, inwards), NearestFacing(outlines[1], (p[2] + p[3]) * 0.5f, inwards) };
+			}
+			Segment[][] nearest = Array.ConvertAll(looks, pair => new[] { pair[0], pair[1] });
+			for (int i = 0; i < count; ++i)
+			{
+				Vector3[] p = panels[i];
+				float wide = Math.Max((p[1] - p[0]).magnitude, (p[3] - p[2]).magnitude), far = (p[2] + p[3] - p[0] - p[1]).magnitude * 0.5f;
+				for (int side = 0; side < 2; ++side)
+				{
+					float best = Mismatch(looks[i][side], nearest[i][1 - side], far, pictureOf);
+					// one that starts as a point only sees a single spot of the texture, often a dark corner. The ones beside it know better.
+					if ((p[side * 2 + 1] - p[side * 2]).magnitude < Narrow)
+					{
+						foreach (int beside in new[] { (i + count - 1) % count, (i + 1) % count })
+						{
+							if ((groups[i] >= Walls) != (groups[beside] >= Walls)) continue;
+							float other = Mismatch(nearest[beside][side], nearest[i][1 - side], far, pictureOf);
+							if (other >= best) continue;
+							best = other;
+							looks[i][side] = nearest[beside][side];
+						}
+					}
+					rough[side][groups[i]] += best * wide;
+				}
+			}
+			for (int i = 0; i < count; ++i)
+			{
+				// the floor and the ceiling get the look of one cabin all over, the one that fits best
+				int side = rough[0][groups[i]] < rough[1][groups[i]] ? 0 : 1;
+				Vector3[] p = panels[i];
+				Vector3 n0 = SmoothNormal(panels, facing, groups, i, 0), n1 = SmoothNormal(panels, facing, groups, i, 1);
+				if (side == 0) linings[0].AddSlant(looks[i][0], p[0], p[1], p[2], p[3], facing[i], n0, n1);
+				else linings[1].AddSlant(looks[i][1], p[2], p[3], p[0], p[1], facing[i], n0, n1);
+
+				// a band around each end, in case there's a hairline crack where it starts
+				linings[0].AddBand(looks[i][0], p[0], p[1], facing[i], -a.Outward);
+				linings[1].AddBand(looks[i][1], p[2], p[3], facing[i], -b.Outward);
+
+				Vector3 deeperA = new Vector3(0, 0, -a.Outward * SolidOverlap), deeperB = new Vector3(0, 0, -b.Outward * SolidOverlap);
+				linings[0].AddSolid(p[0] + deeperA, p[1] + deeperA, p[0], p[1], facing[i]);
+				linings[0].AddSolid(p[0], p[1], p[2], p[3], facing[i]);
+				linings[1].AddSolid(p[2], p[3], p[2] + deeperB, p[3] + deeperB, facing[i]);
+			}
+			return linings;
+		}
+
+		// The floor and the ceiling are lit as one surface. By themselves, narrow panels in a corner would show up as dark wedges.
+		static Vector3 SmoothNormal(Vector3[][] panels, Vector3[] facing, int[] groups, int panel, int end)
+		{
+			const float Around = 0.2f;
+			Vector3 at = (panels[panel][end] + panels[panel][end + 2]) * 0.5f, sum = Vector3.zero;
+			for (int i = 0; i < panels.Length; ++i)
+			{
+				if (groups[i] != groups[panel]) continue;
+				Vector3 a = (panels[i][0] + panels[i][2]) * 0.5f, b = (panels[i][1] + panels[i][3]) * 0.5f;
+				float far = Segment.Distance(at.x, at.y, a.x, a.y, b.x, b.y) / Around;
+				sum += facing[i] * ((b - a).magnitude * (float)Math.Exp(-far * far));
+			}
+			return sum.sqrMagnitude < 1e-8f ? facing[panel] : sum.normalized;
+		}
+
+		static bool IsHigh(Vector3[] panel, Taper taper) { return (panel[0].y + panel[1].y + panel[2].y + panel[3].y) * 0.25f > taper.Middle.y; }
+
+		// How far off a surface's colours would be if it ran on into the other cabin: from what it looks like where it starts,
+		// and from what it meets on the other side
+		static float Mismatch(Segment line, Segment other, float length, Func<Segment, Picture> pictureOf)
+		{
+			const int Samples = 12;
+			Picture picture = line == null || line.Look < 0 ? null : pictureOf(line);
+			if (picture == null) return 9;
+			Vector3 start = ColourAtEdge(line, picture), meets = start;
+			Picture there = other == null || other.Look < 0 ? null : pictureOf(other);
+			if (there != null) meets = ColourAtEdge(other, there);
+			float total = 0, bright = 0;
+			for (int i = 1; i <= Samples; ++i)
+			{
+				float far = i / (float)Samples;
+				Vector3 colour = Vector3.zero;
+				foreach (float beside in Across) colour += picture.At(line.PanelAt(beside, far, length)) * (1f / Across.Length);
+				bright += (colour.x + colour.y + colour.z) / 3 / Samples;
+				total += (colour - start).magnitude / Samples + (colour - meets).magnitude * far * far / Samples;
+			}
+			// painted-on light has shadows in it that belong where they are, so it doesn't carry on well
+			// and dark corners behind furniture were never meant to be seen
+			const float Dark = 0.3f;
+			return total + (line.Repeats || line.Onwards > 0.02f ? 0 : 0.02f) + (line.HasLight ? 0.3f : 0) + Math.Max(0, Dark - bright) * 3;
+		}
+
+		static readonly float[] Across = { 0.1f, 0.3f, 0.5f, 0.7f, 0.9f };
+
+		// Just before the slice, on the cabin's own surface
+		static Vector3 ColourAtEdge(Segment line, Picture picture)
+		{
+			Vector3 colour = Vector3.zero;
+			foreach (float beside in Across) foreach (float back in new[] { 0.002f, 0.015f, 0.03f }) colour += picture.At(line.UV0 + (line.UV1 - line.UV0) * beside + line.UVInwards * Math.Min(back, line.Reach)) * (1f / Across.Length / 3);
+			return colour;
+		}
+
+		static Segment NearestFacing(List<Segment> outline, Vector3 at, Vector3 inwards)
+		{
+			Segment best = null;
+			float least = float.MaxValue;
+			foreach (Segment s in outline)
+			{
+				if (s.Look < 0) continue;
+				float distance = s.DistanceTo(at.x, at.y) + (s.FaceX * inwards.x + s.FaceY * inwards.y < 0.05f ? 0.05f : 0);
+				if (distance < least) { least = distance; best = s; }
+			}
+			return best;
+		}
+
+		// A panel that starts at a cabin's edge (p) and runs on to q in that cabin's own pattern
+		void AddSlant(Segment line, Vector3 p0, Vector3 p1, Vector3 q0, Vector3 q1, Vector3 normal, Vector3 light0, Vector3 light1)
+		{
+			List<int> triangles = TrianglesFor(line == null ? -1 : line.Look);
+			float length = Math.Max((q0 - p0).magnitude, (q1 - p1).magnitude), from = 0, back = 0, reach = 0, t0 = 0, t1 = 0;
+			if (length < 1e-5f) return;
+			bool repeats = line != null && line.Repeats && line.Onwards <= 0.02f;
+			if (line != null)
+			{
+				back = line.Back;
+				reach = line.Reach;
+				t0 = Along(line, p0.x, p0.y);
+				t1 = Along(line, p1.x, p1.y);
+			}
+			for (int guard = 0; from < length - 1e-4f && guard < 200; ++guard)
+			{
+				float to = length;
+				if (repeats && reach >= 0.01f) to = Math.Min(length, ((float)Math.Floor((back + from) / reach + 0.001f) + 1) * reach - back);
+				int first = Points.Count;
+				for (int i = 0; i < 4; ++i)
+				{
+					float at = i < 2 ? from : to;
+					Vector3 p = i % 2 == 0 ? p0 : p1, q = i % 2 == 0 ? q0 : q1;
+					Points.Add(p + (q - p) * (at / length));
+					Normals.Add(i % 2 == 0 ? light0 : light1);
+					UV.Add(line == null ? Vector2.zero : line.PanelAt(i % 2 == 0 ? t0 : t1, at / length, length));
+					Light.Add(line == null ? Vector2.zero : line.LightAt(i % 2 == 0 ? t0 : t1));
+				}
+				Quad(Points, triangles, first, normal);
+				from = to;
+			}
+		}
+
+		void AddBand(Segment line, Vector3 a, Vector3 b, Vector3 inwards, float towardsCabin)
+		{
+			if (line == null) return;
+			const float Wide = 0.035f, Behind = 0.0015f; // a bit wider than what gets cut away
+			Vector3 outwards = new Vector3(inwards.x, inwards.y, 0).normalized * -1, back = new Vector3(0, 0, -towardsCabin * Behind);
+			int first = Points.Count;
+			for (int i = 0; i < 4; ++i)
+			{
+				float t = Along(line, i % 2 == 0 ? a.x : b.x, i % 2 == 0 ? a.y : b.y);
+				Points.Add((i % 2 == 0 ? a : b) + outwards * (i < 2 ? 0 : Wide) + back);
+				Normals.Add(new Vector3(0, 0, towardsCabin));
+				UV.Add(line.UV0 + (line.UV1 - line.UV0) * t);
+				Light.Add(line.LightAt(t));
+			}
+			Quad(Points, TrianglesFor(line.Look), first, new Vector3(0, 0, towardsCabin));
+
+			// and a sliver right under the seam, for single pixels that show through
+			const float Under = 0.0012f, Reaches = 0.007f;
+			first = Points.Count;
+			for (int i = 0; i < 4; ++i)
+			{
+				float t = Along(line, i % 2 == 0 ? a.x : b.x, i % 2 == 0 ? a.y : b.y);
+				Points.Add((i % 2 == 0 ? a : b) + outwards * Under + new Vector3(0, 0, i < 2 ? Reaches : -Reaches));
+				Normals.Add(outwards * -1);
+				UV.Add(line.UV0 + (line.UV1 - line.UV0) * t);
+				Light.Add(line.LightAt(t));
+			}
+			Quad(Points, TrianglesFor(line.Look), first, outwards * -1);
+		}
+
+		void AddSolid(Vector3 a, Vector3 b, Vector3 c, Vector3 d, Vector3 facing)
+		{
+			int corner = SolidPoints.Count;
+			SolidPoints.Add(a);
+			SolidPoints.Add(b);
+			SolidPoints.Add(c);
+			SolidPoints.Add(d);
+			Quad(SolidPoints, SolidTriangles, corner, facing);
+		}
+
 		// Carries a piece of floor on to the wall, just behind the cabin's own
 		static float Length(Segment s) { return (float)Math.Sqrt((s.X1 - s.X0) * (s.X1 - s.X0) + (s.Y1 - s.Y0) * (s.Y1 - s.Y0)); }
 
@@ -1218,6 +1501,7 @@ namespace FreeBuildIVA
 				Points.Add(new Vector3(line.X0 + (line.X1 - line.X0) * t - line.FaceX * Behind, line.Y0 + (line.Y1 - line.Y0) * t - line.FaceY * Behind, (i < 2 ? view.SliceDepth - 0.02f : view.WallDepth + 0.03f) * view.Outward));
 				Normals.Add(new Vector3(line.FaceX, line.FaceY, 0));
 				UV.Add(line.UV0 + (line.UV1 - line.UV0) * t);
+				Light.Add(line.LightAt(t));
 			}
 			Quad(Points, TrianglesFor(line.Look), first, new Vector3(line.FaceX, line.FaceY, 0));
 		}
@@ -1238,6 +1522,7 @@ namespace FreeBuildIVA
 			foreach (Vector3 p in end.Points) Points.Add(new Vector3(p.x, p.y, p.z + end.Shift));
 			Normals.AddRange(end.Normals);
 			UV.AddRange(end.UV);
+			Light.AddRange(end.Light);
 
 			Vector2 middle = Vector2.zero;
 			foreach (Vector2 p in frame) middle += p * (1f / frame.Count);
@@ -1379,7 +1664,7 @@ namespace FreeBuildIVA
 			Points.Add(new Vector3(b.x, b.y, near));
 			Points.Add(new Vector3(c.x, c.y, far));
 			Points.Add(new Vector3(d.x, d.y, far));
-			for (int i = 0; i < 4; ++i) { Normals.Add(facing); UV.Add(Vector2.zero); }
+			for (int i = 0; i < 4; ++i) { Normals.Add(facing); UV.Add(Vector2.zero); Light.Add(Vector2.zero); }
 			Quad(Points, TrianglesFor(FrameLook), first, facing);
 		}
 
@@ -1430,7 +1715,7 @@ namespace FreeBuildIVA
 				float t0 = 0, t1 = 0;
 				if (line == null || line.Look < 0) line = Nearest(outlines, owner, (edge.X0 + edge.X1) * 0.5f, (edge.Y0 + edge.Y1) * 0.5f) ?? line;
 				if (line != null) { lining = linings[line.Side]; t0 = Along(line, edge.X0, edge.Y0); t1 = Along(line, edge.X1, edge.Y1); }
-				AddBacking(lining, lining.TrianglesFor(line == null ? -1 : line.Look), edge, end + views[1 - owner].Outward * 0.003f, end1 + views[1 - owner].Outward * 0.003f, backing, -views[1 - owner].Outward, line == null ? Vector2.zero : line.TextureAt(t0, line.Back), line == null ? Vector2.zero : line.TextureAt(t1, line.Back));
+				AddBacking(lining, lining.TrianglesFor(line == null ? -1 : line.Look), edge, end + views[1 - owner].Outward * 0.003f, end1 + views[1 - owner].Outward * 0.003f, backing, -views[1 - owner].Outward, line == null ? Vector2.zero : line.TextureAt(t0, line.Back), line == null ? Vector2.zero : line.TextureAt(t1, line.Back), line, t0, t1);
 			}
 			lining.AddSolid(edge, start - views[owner].Outward * SolidOverlap, Math.Abs(end - start) > Math.Abs(end1 - start) ? end : end1);
 		}
@@ -1479,6 +1764,7 @@ namespace FreeBuildIVA
 					lining.Points.Add(new Vector3(i % 2 == 0 ? edge.X0 : edge.X1, i % 2 == 0 ? edge.Y0 : edge.Y1, place));
 					lining.Normals.Add(i % 2 == 0 ? n0 : n1);
 					lining.UV.Add(line == null ? Vector2.zero : line.TextureAt(i % 2 == 0 ? t0 : t1, back + at * stretch));
+					lining.Light.Add(line == null ? Vector2.zero : line.LightAt(i % 2 == 0 ? t0 : t1));
 				}
 				Quad(lining.Points, triangles, first, facing);
 				from = to;
@@ -1502,6 +1788,7 @@ namespace FreeBuildIVA
 						lining.Points.Add(new Vector3(x + dx * across, y + dy * across, i < 2 ? start : end0 == 0 ? end : end1));
 						lining.Normals.Add(end0 == 0 ? n0 : n1);
 						lining.UV.Add(line == null ? Vector2.zero : line.TextureAt(end0 == 0 ? t0 : t1, back));
+						lining.Light.Add(line == null ? Vector2.zero : line.LightAt(end0 == 0 ? t0 : t1));
 					}
 					Quad(lining.Points, triangles, seam, facing);
 				}
@@ -1515,11 +1802,12 @@ namespace FreeBuildIVA
 						lining.Points.Add(new Vector3((i % 2 == 0 ? edge.X0 : edge.X1) - edge.FaceX * Behind, (i % 2 == 0 ? edge.Y0 : edge.Y1) - edge.FaceY * Behind, z + (i < 2 ? -Wide : Wide)));
 						lining.Normals.Add(i % 2 == 0 ? n0 : n1);
 						lining.UV.Add(line == null ? Vector2.zero : line.TextureAt(i % 2 == 0 ? t0 : t1, back));
+						lining.Light.Add(line == null ? Vector2.zero : line.LightAt(i % 2 == 0 ? t0 : t1));
 					}
 					Quad(lining.Points, triangles, seam, facing);
 				}
 			}
-			AddBacking(lining, triangles, edge, start, start, 0.03f, -direction, near0, near1);
+			AddBacking(lining, triangles, edge, start, start, 0.03f, -direction, near0, near1, line, t0, t1);
 		}
 
 		// Just behind the end piece, in case the model has hairline cracks between its parts
@@ -1534,6 +1822,7 @@ namespace FreeBuildIVA
 				Points.Add(new Vector3(x - edge.FaceX * Behind, y - edge.FaceY * Behind, i < 2 ? from : to));
 				Normals.Add(new Vector3(edge.FaceX, edge.FaceY, 0));
 				UV.Add(line.TextureAt(Along(line, x, y), line.Back));
+				Light.Add(line.LightAt(Along(line, x, y)));
 			}
 			Quad(Points, TrianglesFor(line.Look), first, new Vector3(edge.FaceX, edge.FaceY, 0));
 		}
@@ -1560,6 +1849,7 @@ namespace FreeBuildIVA
 				Points.Add(new Vector3(p.x, p.y, (back.Depth + 0.002f) * outward));
 				Normals.Add(new Vector3(0, 0, outward));
 				UV.Add(back.UV);
+				Light.Add(back.Light);
 			}
 			List<int> triangles = TrianglesFor(back.Look);
 			for (int i = 0; i < count; ++i)
@@ -1571,7 +1861,7 @@ namespace FreeBuildIVA
 		}
 
 		// A narrow band behind the cabin's surface. It only shows if there's a hairline crack where the two meet.
-		static void AddBacking(Lining lining, List<int> triangles, Opening.Edge edge, float z0, float z1, float width, float facing, Vector2 uv0, Vector2 uv1)
+		static void AddBacking(Lining lining, List<int> triangles, Opening.Edge edge, float z0, float z1, float width, float facing, Vector2 uv0, Vector2 uv1, Segment line, float t0, float t1)
 		{
 			Vector3 normal = new Vector3(0, 0, facing);
 			int first = lining.Points.Count;
@@ -1581,6 +1871,7 @@ namespace FreeBuildIVA
 				lining.Points.Add(new Vector3((i % 2 == 0 ? edge.X0 : edge.X1) - edge.FaceX * away, (i % 2 == 0 ? edge.Y0 : edge.Y1) - edge.FaceY * away, i % 2 == 0 ? z0 : z1));
 				lining.Normals.Add(normal);
 				lining.UV.Add(i % 2 == 0 ? uv0 : uv1);
+				lining.Light.Add(line == null ? Vector2.zero : line.LightAt(i % 2 == 0 ? t0 : t1));
 			}
 			Quad(lining.Points, triangles, first, normal);
 		}
