@@ -12,6 +12,8 @@ namespace FreeBuildIVA.Builder
 	public static class Freezers
 	{
 		static FieldInfo freezing, thawing, inCabin, inPod;
+		static MethodInfo cabinMade, resetPods;
+		static FieldInfo podsClosed;
 		static MethodInfo checkPortrait;
 		static readonly MethodInfo lookThrough = AccessTools.Method(typeof(FreeIva.KerbalIvaAddon), "SetCameraIVA");
 		static readonly List<KeyValuePair<PartModule, Kerbal>> portraits = new List<KeyValuePair<PartModule, Kerbal>>();
@@ -25,6 +27,9 @@ namespace FreeBuildIVA.Builder
 			thawing = AccessTools.Field(type, "IsThawActive");
 			inCabin = AccessTools.Field(type, "vesselisinIVA");
 			inPod = AccessTools.Field(type, "vesselisinInternal");
+			cabinMade = AccessTools.Method(type, "InternalModelCreated");
+			resetPods = AccessTools.Method(type, "resetCryopods");
+			podsClosed = AccessTools.Field(type, "cryopodstateclosed");
 			checkPortrait = AccessTools.Method(type, "checkPortraitRegistered");
 			Before(harmony, type, "setIVAFrzrCam", "Stay");
 			Before(harmony, type, "fireOnVesselChange", "Stay");
@@ -86,6 +91,26 @@ namespace FreeBuildIVA.Builder
 		{
 			foreach (PartModule module in part.Modules) if (module.moduleName == "DeepFreezer") return module;
 			return null;
+		}
+
+		// FreeIva makes cabins too, and DeepFreeze doesn't notice. It has to find the lid and the window again, and put them the way
+		// they should be: a new pod is closed, whoever is or isn't in there.
+		public static void NewCabin(Part part)
+		{
+			PartModule freezer = cabinMade == null || resetPods == null || podsClosed == null || !ModuleCabinDevice.IsHidden(part) || !ModuleCabinDevice.On(part).IsBorrowed ? null : On(part);
+			if (freezer != null) freezer.StartCoroutine(Reset(freezer));
+		}
+
+		static System.Collections.IEnumerator Reset(PartModule freezer)
+		{
+			yield return null;
+			yield return null;
+			if (freezer == null || freezer.part.internalModel == null || IsBusy(freezer.part)) yield break;
+			cabinMade.Invoke(freezer, null);
+			bool[] closed = podsClosed.GetValue(freezer) as bool[];
+			if (closed == null) yield break;
+			for (int i = 0; i < closed.Length; ++i) closed[i] = true;
+			resetPods.Invoke(freezer, new object[] { false });
 		}
 
 		// Somebody is being frozen or thawed right now

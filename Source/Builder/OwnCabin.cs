@@ -7,6 +7,7 @@ namespace FreeBuildIVA.Builder
 	// sees, and brings along a mask that cuts holes into everything around it. The mask is never drawn. The cabin is, for whoever
 	// is in there (their portrait, and the view through their eyes), and for everybody else through the freezer's window: that's
 	// clear while it's empty or somebody awake sits in there, and frosted once they're frozen.
+	// A borrowed pod moves: there its cabin is the pod itself, and the still object isn't drawn at all.
 	public class OwnCabin : MonoBehaviour
 	{
 		static readonly List<OwnCabin> all = new List<OwnCabin>();
@@ -14,7 +15,7 @@ namespace FreeBuildIVA.Builder
 		Part part;
 		InternalModel model;
 		Transform body; // the object in the cabin
-		bool isFromInside, isClear;
+		bool isFromInside, isClear, isWhole;
 		float next;
 		readonly List<Renderer> found = new List<Renderer>();
 		readonly HashSet<Renderer> insides = new HashSet<Renderer>(), masks = new HashSet<Renderer>(), looks = new HashSet<Renderer>(), windows = new HashSet<Renderer>();
@@ -25,6 +26,7 @@ namespace FreeBuildIVA.Builder
 			OwnCabin own = model.gameObject.AddComponent<OwnCabin>();
 			own.part = part;
 			own.model = model;
+			own.isWhole = ModuleCabinDevice.On(part).IsBorrowed;
 			own.Gather();
 		}
 
@@ -49,7 +51,11 @@ namespace FreeBuildIVA.Builder
 			insides.Clear();
 			masks.Clear();
 			model.GetComponentsInChildren(true, found);
-			foreach (Renderer renderer in found) (Room.IsMask(renderer) ? masks : insides).Add(renderer);
+			foreach (Renderer renderer in found)
+			{
+				if (renderer.GetComponentInParent<Camera>() != null) continue; // mods like Deferred hang things of their own on cameras, and one can be in here
+				(Room.IsMask(renderer) ? masks : insides).Add(renderer);
+			}
 			foreach (Renderer mask in masks) Switch(mask, false);
 
 			if (body == null)
@@ -77,8 +83,8 @@ namespace FreeBuildIVA.Builder
 
 		void Show()
 		{
-			foreach (Renderer inside in insides) Switch(inside, isFromInside || isClear);
-			foreach (Renderer look in looks) Switch(look, !isFromInside && !(isClear && windows.Contains(look)));
+			foreach (Renderer inside in insides) Switch(inside, isFromInside || isClear || isWhole);
+			foreach (Renderer look in looks) Switch(look, !isFromInside && !isWhole && !(isClear && windows.Contains(look)));
 		}
 
 		void LateUpdate() { if (Time.unscaledTime >= next || body == null && looks.Count > 0) Gather(); }

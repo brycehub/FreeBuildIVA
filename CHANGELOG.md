@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.8.0
+
+- New equipment: the Compact Lab Bench, a small science lab for a corner of a cabin, with a glovebox, a microscope and glassware. It works like the big Mobile Processing Lab, at half the speed. The scientists in the same cabin do the work. Needs Near Future Props.
+- New equipment: the Compact Cryopod, one of DeepFreeze's own cryopods for any cabin. Lay it on the floor or stand it against a wall. The lid moves and the window frosts over when someone is frozen. Needs DeepFreeze.
+
 ## 0.7.3
 
 - Freezers: walk up to one and press Y to get in, and Y again to get out. You step out on your feet right in front of it, not into some seat far away. The others go back to the seat they came from.

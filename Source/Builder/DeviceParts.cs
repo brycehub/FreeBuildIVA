@@ -43,6 +43,7 @@ namespace FreeBuildIVA.Builder
 		{
 			Settings.Load();
 			all.Clear();
+			Borrowed.Prepare();
 			foreach (AvailablePart info in PartLoader.LoadedPartsList)
 			{
 				try
@@ -78,8 +79,9 @@ namespace FreeBuildIVA.Builder
 		{
 			Part prefab = info.partPrefab;
 			if (prefab == null || info.TechHidden || info.TechRequired == "Unresearchable" || info.category == PartCategories.Structural || info.category == PartCategories.Aero) return null;
+			bool isMadeForCabins = prefab.FindModuleImplementing<ModuleCabinDevice>() != null; // see Equipment.cfg
 			// without a category it's either an old part that's only there for old ships, or one that another mod sorts by its tags
-			if (info.category == PartCategories.none && (info.tags == null || info.tags.IndexOf("cck", StringComparison.OrdinalIgnoreCase) < 0)) return null;
+			if (!isMadeForCabins && info.category == PartCategories.none && (info.tags == null || info.tags.IndexOf("cck", StringComparison.OrdinalIgnoreCase) < 0)) return null;
 			if (info.name.StartsWith("kerbalEVA", StringComparison.Ordinal) || IsUnwanted(info.name) || prefab is CompoundPart) return null;
 
 			string kind = null;

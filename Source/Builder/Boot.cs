@@ -98,7 +98,11 @@ namespace FreeBuildIVA.Builder
 			try
 			{
 				Tidy(__instance);
-				if (HighLogic.LoadedSceneIsFlight) OwnCabin.Watch(p, __instance);
+				if (HighLogic.LoadedSceneIsFlight)
+				{
+					OwnCabin.Watch(p, __instance);
+					Freezers.NewCabin(p);
+				}
 				Room room = Room.Of(__instance);
 				if (room == null && p != null && Elevator.IsIn(__instance)) room = Room.Create(__instance, p, true);
 				if (room == null) return;

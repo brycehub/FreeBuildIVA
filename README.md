@@ -26,7 +26,8 @@ With [CKAN](https://github.com/KSP-CKAN/CKAN), install FreeIva and Harmony 2. Mo
 
 Not needed, but FreeBuildIVA does more with them:
 
-- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place
+- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place. The Compact Lab Bench needs Near Future Props.
+- [DeepFreeze](https://github.com/linuxgurugamer/DeepFreeze): freezers for the crew, and the Compact Cryopod
 - [MKS](https://github.com/UmbraSpaceIndustries/MKS) or [Extraplanetary Launchpads](https://github.com/taniwha/Extraplanetary-Launchpads): the materials to build equipment in flight
 - [OPT Spaceplane](https://github.com/StoneBlue/OPT_Streamlined): the working elevator and storage room (tested with 3.1.1)
 - [HUDReplacer](https://github.com/KSPModStewards/HUDReplacer) with [ZTheme](https://github.com/zapSNH/ZTheme): the builder follows the theme

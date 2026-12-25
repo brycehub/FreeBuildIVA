@@ -10,6 +10,12 @@ namespace FreeBuildIVA.Builder
 		[KSPField(isPersistant = true)]
 		public string inside = ""; // which object in the cabin this is, or nothing for an ordinary part
 
+		// For a part that's one object out of a bigger cabin: which ones to keep, see Borrowed. Its cabin is what you see then.
+		[KSPField]
+		public string pieces = "";
+
+		public bool IsBorrowed { get { return !string.IsNullOrEmpty(pieces); } }
+
 		public bool IsInside { get { return !string.IsNullOrEmpty(inside); } }
 
 		public static ModuleCabinDevice On(Part part) { return part == null ? null : part.FindModuleImplementing<ModuleCabinDevice>(); }
