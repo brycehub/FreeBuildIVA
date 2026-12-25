@@ -12,9 +12,28 @@ Build the inside of your ships in Kerbal Space Program.
 |---|---|
 | ![Placing cargo bags on both sides of the mirror line](docs/building.jpg) | ![Working equipment in a Mk3 cabin](docs/equipment.jpg) |
 
+## Dependencies
+
+FreeBuildIVA doesn't work without these. They aren't in the download, so get them first:
+
+| Mod | Tested with | |
+|---|---|---|
+| **FreeIva** | 0.2.20.2 | [Download](https://github.com/FirstPersonKSP/FreeIva/releases) |
+| **Harmony 2** | 2.2.1.0 | [Download](https://github.com/KSPModdingLibs/HarmonyKSP/releases) |
+| **ModuleManager** | 4.4.1 | [Download](https://github.com/sarbian/ModuleManager/releases) |
+
+With [CKAN](https://github.com/KSP-CKAN/CKAN), install FreeIva and Harmony 2. ModuleManager comes along by itself.
+
+Not needed, but FreeBuildIVA does more with them:
+
+- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place
+- [MKS](https://github.com/UmbraSpaceIndustries/MKS) or [Extraplanetary Launchpads](https://github.com/taniwha/Extraplanetary-Launchpads): the materials to build equipment in flight
+- [OPT Spaceplane](https://github.com/StoneBlue/OPT_Streamlined): the working elevator and storage room (tested with 3.1.1)
+- [HUDReplacer](https://github.com/KSPModStewards/HUDReplacer) with [ZTheme](https://github.com/zapSNH/ZTheme): the builder follows the theme
+
 ## Install
 
-You need KSP 1.12 and these mods, all on CKAN: **FreeIva**, **Harmony 2** and **ModuleManager**.
+You need KSP 1.12 and the dependencies above.
 
 1. Download the zip from [Releases](../../releases).
 2. Put the `FreeBuildIVA` folder from its `GameData` into your game's `GameData`.
