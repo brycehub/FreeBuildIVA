@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.11.0
+
+- New equipment for Extraplanetary Launchpads: the Workshop Desk, a workbench with a lathe, a vise and a board full of tools. One kerbal of the same cabin works at it, and your launch pads and docks build faster. It also makes what they build from: RocketParts out of Metal, or MaterialKits and SpecializedParts with MKS. Three of them do the work of a whole Planetary Base workshop.
+- New equipment: the Wall Workshop, the same for 0 G and for spaceplanes. A closed cabinet with the machine behind glass and the tools under straps, for on a wall, a floor or a ceiling.
+- Whoever works at a desk is in its right-click menu. The best engineers go first, and nobody works in two places at once.
+
 ## 0.10.0
 
 - New equipment: the Compact Garden, a planter with tomatoes, potatoes and kale under a lamp. With USI Life Support it turns Mulch and Fertilizer into Supplies for a quarter of a kerbal. Needs Near Future Props.

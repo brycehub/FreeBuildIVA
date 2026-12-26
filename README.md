@@ -30,7 +30,7 @@ Not needed, but FreeBuildIVA does more with them:
 - [Station Parts Expansion Redux](https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux) with its interiors: centrifuges to furnish, and the fish for the fish tanks
 - [USI Life Support](https://github.com/UmbraSpaceIndustries/USI-LS): the gardens and fish tanks make food
 - [DeepFreeze](https://github.com/linuxgurugamer/DeepFreeze): freezers for the crew, and the Compact Cryopod
-- [MKS](https://github.com/UmbraSpaceIndustries/MKS) or [Extraplanetary Launchpads](https://github.com/taniwha/Extraplanetary-Launchpads): the materials to build equipment in flight
+- [MKS](https://github.com/UmbraSpaceIndustries/MKS) or [Extraplanetary Launchpads](https://github.com/taniwha/Extraplanetary-Launchpads): the materials to build equipment in flight. The workshop desks need Launchpads.
 - [OPT Spaceplane](https://github.com/StoneBlue/OPT_Streamlined): the working elevator and storage room (tested with 3.1.1)
 - [HUDReplacer](https://github.com/KSPModStewards/HUDReplacer) with [ZTheme](https://github.com/zapSNH/ZTheme): the builder follows the theme
 
@@ -72,7 +72,9 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 
 **Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu; the mouse is free until you close it. Anywhere else a right click grabs the mouse to look around, and the next one frees it. Tab does that too, whatever you point at. Get in and out of a freezer with Y, like a seat. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
 
-**Gardens, fish tanks and labs** come in two kinds. The Compact ones stand on the floor. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
+**Gardens, fish tanks, labs and workshops** come in two kinds. Some stand on the floor. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
+
+**Workshop desks** are for Extraplanetary Launchpads. One kerbal of the cabin works at each desk, and all launch pads and docks of the ship or base build faster, like with a big workshop. Engineers are the best at it. Who's at work is in the desk's menu. There you also start making what the pads build from: RocketParts out of Metal. With MKS that's MaterialKits (out of Metals, Chemicals and Polymers) and SpecializedParts (out of Silicon and RefinedExotics).
 
 **Centrifuges** have two cabins: the ring that spins, and the core in the middle that stands still. In the ring, up is wherever the axle is, and furniture stands flat on the floor below it. You can build while it spins. People sit in the ring; seats in the core are only for show. In flight, unfold it first.
 

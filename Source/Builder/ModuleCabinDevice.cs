@@ -20,6 +20,12 @@ namespace FreeBuildIVA.Builder
 		[KSPField]
 		public Vector3 waterCenter, waterSize;
 
+		// For a workshop: how many of the kerbals in the cabin can work at it, and who does, see WorkshopCrew
+		[KSPField]
+		public int workers = 0;
+		[KSPField(guiName = "At work")]
+		public string atWork = "";
+
 		public bool IsBorrowed { get { return !string.IsNullOrEmpty(pieces); } }
 
 		public bool IsInside { get { return !string.IsNullOrEmpty(inside); } }
@@ -87,6 +93,9 @@ namespace FreeBuildIVA.Builder
 			Events["Fill"].active = isTank && moving <= 0;
 			Events["Empty"].active = isTank && moving >= 0;
 			Events["Stop"].active = isTank && moving != 0;
+			Fields["atWork"].guiActive = IsInside && workers > 0;
+			if (workers <= 0 || !part.Modules.Contains("ELWorkshop")) return;
+			foreach (BaseField field in part.Modules["ELWorkshop"].Fields) if (string.IsNullOrEmpty(field.guiFormat)) field.guiFormat = "0.00"; // or it shows fourteen decimals
 		}
 
 		void Update()

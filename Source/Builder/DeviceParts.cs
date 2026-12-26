@@ -106,6 +106,8 @@ namespace FreeBuildIVA.Builder
 				if (resource.maxAmount <= 0 || notStored.Contains(resource.resourceName)) continue;
 				if (resource.resourceName == "ElectricCharge") hasCharge = true; else hasOther = true;
 			}
+			ModuleCabinDevice device = prefab.FindModuleImplementing<ModuleCabinDevice>();
+			if (device != null && device.workers > 0) return Workshop; // whatever else it can do
 			if (kind == null || kind == Storage) kind = hasOther ? Tank : kind ?? (hasCharge ? Battery : null);
 			return kind ?? (isMadeForCabins ? LifeSupport : null);
 		}
