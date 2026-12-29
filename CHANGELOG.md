@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.14.0
+
+- "No wall" between rooms that don't have the same shape makes a doorway now: one plain opening with a frame and a threshold, as big as fits between what stands in both rooms. Before, the opening followed the exact shape the two rooms shared, with every beam, shelf and groove in it, which gave ragged edges, black strips and things cut in half.
+- Rooms of the same shape lose the whole wall, exactly as before: Mk1, Mk2 and Mk3 cabins, the MMSEV tubes.
+- Between decks that stand on top of each other, like the round Station Parts rooms, it's a round hole with a rim, and the ladder that went through the hatch stays. The whole floor used to go, and everything that stood on it was left in the air.
+- Where the two floors aren't at the same height, a ramp leads up to the doorway. The holes in the floor that some of these joins had are gone.
+- Furniture, ladders and lockers behind a door are left as they are: the doorway keeps clear of them. Loose things in the way through, like bags and boxes, still go.
+- Where the old hatch was bigger than the doorway, a panel in the wall's own colour closes what's left of its hole.
+- Some pairs of rooms that said "the two sides are too different" get a doorway. Where there's really no room for one, the wall stays and the builder says so.
+- Mk3 cockpit and passenger cabin: a doorway with a ramp, instead of the low slot of 0.13.4.
+- OPT cockpit and crew cabin: a doorway. The builder said it couldn't work out the shape there.
+- What gets built at an opening is lit like the walls beside it. In rooms with lamps of their own, like the Station Parts ones, it was darker than the wall, and some flat pieces came out nearly black.
+
 ## 0.13.4
 
 - "No exit" where no piece of wall nearby fits, like in the MMSEV rooms: a plate inside the recess now, instead of a sheet that hung in front of the wall and over the handrails.

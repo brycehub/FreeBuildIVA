@@ -339,6 +339,16 @@ namespace FreeBuildIVA
 			return result;
 		}
 
+		// How long each run of connected lines is, for every line in it
+		public static float[] RunLengths(List<Segment> outline)
+		{
+			int[] group = Chains(outline);
+			float[] total = new float[outline.Count], result = new float[outline.Count];
+			for (int i = 0; i < group.Length; ++i) total[Root(group, i)] += Distance(outline[i]);
+			for (int i = 0; i < group.Length; ++i) result[i] = total[Root(group, i)];
+			return result;
+		}
+
 		// Whether there's a surface facing the hatch whichever way you look from it
 		public static bool IsClosedAround(List<Segment> outline)
 		{
@@ -506,6 +516,20 @@ namespace FreeBuildIVA
 			List<Segment> twin = new List<Segment>();
 			foreach (Segment s in outline) twin.Add(new Segment { Side = 1 - side, X0 = s.X0, Y0 = s.Y0, X1 = s.X1, Y1 = s.Y1, FaceX = s.FaceX, FaceY = s.FaceY, Look = -1 });
 			return side == 0 ? Find(outline, twin, true, true) : Find(twin, outline, true, true);
+		}
+
+		// A shape that was drawn rather than found: the corners of a doorway, anticlockwise
+		public static Opening FromLoop(List<Vector2> loop)
+		{
+			List<Segment> lines = new List<Segment>();
+			for (int i = 0; i < loop.Count; ++i)
+			{
+				Vector2 a = loop[i], b = loop[(i + 1) % loop.Count];
+				float dx = b.x - a.x, dy = b.y - a.y, length = (float)Math.Sqrt(dx * dx + dy * dy);
+				if (length < 1e-5f) continue;
+				lines.Add(new Segment { Side = 0, X0 = a.x, Y0 = a.y, X1 = b.x, Y1 = b.y, FaceX = -dy / length, FaceY = dx / length, Look = -1 });
+			}
+			return lines.Count < 3 ? null : FindAlone(lines, 0);
 		}
 
 		// 1 for a shape without any notches or bits sticking in
@@ -1507,6 +1531,19 @@ namespace FreeBuildIVA
 		}
 
 		public const int FrameLook = -2; // a plain dark trim instead of something copied
+		public const int Plain = 1 << 20; // looks from here on are a surface's material in one plain colour: see PlainLook
+		public readonly List<Color32> PlainColours = new List<Color32>();
+
+		// A look for something in one colour all over: the material of "look" (how shiny it is, how it's lit) with that colour in
+		// place of its texture. One spot of the texture itself won't do: up close the game shows the one dot that is there, a
+		// rivet or a scratch as likely as not, and that dot's bump leans the whole surface to one side.
+		public int PlainLook(int look, Color32 colour)
+		{
+			int n = 0;
+			while (n < PlainColours.Count && (PlainColours[n].r != colour.r || PlainColours[n].g != colour.g || PlainColours[n].b != colour.b || PlainColours[n].a != colour.a)) ++n;
+			if (n == PlainColours.Count) PlainColours.Add(colour);
+			return Plain * (n + 1) + look;
+		}
 
 		List<Vector2> mouthShape; // the shape inside the frame, if there is one
 		float mouthDepth, mouthFront;

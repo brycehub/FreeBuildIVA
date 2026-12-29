@@ -252,11 +252,34 @@ namespace FreeBuildIVA
 			return n + " cells, " + ((x0 + 0.5f) / Grid.Size * 2 - 1) * Grid.Half + ".." + ((x1 + 0.5f) / Grid.Size * 2 - 1) * Grid.Half + " " + ((y0 + 0.5f) / Grid.Size * 2 - 1) * Grid.Half + ".." + ((y1 + 0.5f) / Grid.Size * 2 - 1) * Grid.Half;
 		}
 
-		public bool IsNearHatch(float x, float y)
+		// How far down the hatch goes, measured along "up" from the middle of the join. Not a number if it has no shape of its own.
+		public float HatchLowest(Vector2 up)
 		{
-			const int Near = 3; // cells
+			float lowest = float.NaN;
+			for (int i = 0; i < hatch.Length; ++i)
+			{
+				if (!hatch[i]) continue;
+				float high = Grid.Center(i % Grid.Size) * up.x + Grid.Center(i / Grid.Size) * up.y - Grid.Cell * 0.5f;
+				if (float.IsNaN(lowest) || high < lowest) lowest = high;
+			}
+			return lowest;
+		}
+
+		// How far the hatch reaches beyond a shape, at most. 0 if all of it is inside.
+		public float HatchBeyond(Opening shape)
+		{
+			float most = 0;
+			for (int i = 0; i < hatch.Length; ++i)
+			{
+				if (hatch[i]) most = Math.Max(most, shape.DistanceAt(Grid.Center(i % Grid.Size), Grid.Center(i / Grid.Size)));
+			}
+			return most;
+		}
+
+		public bool IsNearHatch(float x, float y, int near = 3) // (cells)
+		{
 			int cx = Grid.Index(x), cy = Grid.Index(y);
-			for (int dy = -Near; dy <= Near; ++dy) for (int dx = -Near; dx <= Near; ++dx) if (Grid.Inside(cx + dx, cy + dy) && hatch[(cy + dy) * Grid.Size + cx + dx]) return true;
+			for (int dy = -near; dy <= near; ++dy) for (int dx = -near; dx <= near; ++dx) if (Grid.Inside(cx + dx, cy + dy) && hatch[(cy + dy) * Grid.Size + cx + dx]) return true;
 			return false;
 		}
 

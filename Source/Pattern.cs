@@ -20,6 +20,12 @@ namespace FreeBuildIVA
 			Color32 c = Pixels[Math.Min(y, Height - 1) * Width + Math.Min(x, Width - 1)];
 			return new Vector3(c.r / 255f, c.g / 255f, c.b / 255f);
 		}
+
+		public Color32 ColourAt(Vector2 uv)
+		{
+			int x = (int)((uv.x - Math.Floor(uv.x)) * Width), y = (int)((uv.y - Math.Floor(uv.y)) * Height);
+			return Pixels[Math.Min(y, Height - 1) * Width + Math.Min(x, Width - 1)];
+		}
 	}
 
 	static class Pattern

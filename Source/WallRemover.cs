@@ -40,6 +40,9 @@ namespace FreeBuildIVA
 			public EndView View;
 			public Opening Region; // what gets cut out here, if that's more than the opening
 			public Matrix4x4 InteriorToJoint;
+			public bool IsDoorway; // the wall stays, apart from a doorway (see Portal.cs)
+			public float DoorFrom; // and that gets cut out from this depth on
+			public bool IsTightDoor; // with things standing right behind it
 			public GameObject Lining;
 			public readonly List<GameObject> HiddenHatch = new List<GameObject>();
 		}
@@ -65,6 +68,7 @@ namespace FreeBuildIVA
 			public bool IsVisible, IsMirrored;
 			public bool IsProp { get { return Prop != null; } }
 			public bool IsHatch; // only shows where the hatch is, never cut
+			public bool GoesThrough; // a ladder or a rail that went through the hatch: a doorway leaves it as it is
 			public Prop Prop; // the object this belongs to, or null if it's part of the cabin itself
 			public Picture[] Pictures; // small copies of the textures, by material
 			public Vector3[] Vertices, Normals;
@@ -83,7 +87,17 @@ namespace FreeBuildIVA
 		class Prop
 		{
 			public Vector3 Low = Vector3.one * float.MaxValue, High = Vector3.one * float.MinValue;
-			public bool IsRemoved, IsHatch;
+			public bool IsRemoved, IsHatch, IsSeat;
+
+			// Racks, lockers and seats stay where they are and a doorway has to keep clear of them. Bags, boxes and lamps just go.
+			public bool IsFurniture
+			{
+				get
+				{
+					Vector3 size = High - Low;
+					return IsSeat || Math.Max(size.x, Math.Max(size.y, size.z)) > 0.75f || size.x * size.y * size.z > 0.12f;
+				}
+			}
 		}
 
 		// ---- keeping track ----
@@ -125,6 +139,20 @@ namespace FreeBuildIVA
 
 		public static bool IsBusy, Debugging; // for testing
 		public static string DebugText = "";
+
+		// For testing: a line to draw on a picture of the join, seen along it. "layer" says what it belongs to.
+		internal static void Sketch(string layer, float x0, float y0, float x1, float y1)
+		{
+			if (Debugging) DebugText += "@ " + layer + " " + x0.ToString("0.0000") + " " + y0.ToString("0.0000") + " " + x1.ToString("0.0000") + " " + y1.ToString("0.0000") + "\n";
+		}
+
+		internal static void Sketch(string layer, IEnumerable<Segment> lines)
+		{
+			if (!Debugging) return;
+			System.Text.StringBuilder text = new System.Text.StringBuilder();
+			foreach (Segment s in lines) text.Append("@ ").Append(layer).Append(s.Look < 0 ? "?" : "").Append(' ').Append(s.X0.ToString("0.0000")).Append(' ').Append(s.Y0.ToString("0.0000")).Append(' ').Append(s.X1.ToString("0.0000")).Append(' ').Append(s.Y1.ToString("0.0000")).Append('\n');
+			DebugText += text.ToString();
+		}
 
 		// Why a wall that was meant to go is still there; null if it's gone, or not tried yet
 		public string ProblemAt(FreeIvaHatch hatch)
@@ -244,12 +272,18 @@ namespace FreeBuildIVA
 
 			if (Debugging) foreach (List<Piece> list in new[] { piecesA, piecesB }) for (int i = 0; i < list.Count; ++i) if (list[i].Filter != null && list[i].IsVisible && list[i].Prop == null) DebugText += "piece " + i * 64 + " " + list[i].Filter.name + " copy " + list[i].CanCopyLook[0] + " " + list[i].Materials[0].shader.name + "\n";
 
-			Vector2 upA = UpAt(joint.A, worldToJoint), upB = UpAt(joint.B, worldToJoint), upright = upA != Vector2.zero ? upA : upB;
+			Vector3 wayUpA = UpAt(joint.A, worldToJoint), wayUpB = UpAt(joint.B, worldToJoint);
+			Vector2 upA = Flat(wayUpA), upB = Flat(wayUpB), upright = upA != Vector2.zero ? upA : upB;
 			bool isLevel = upA == Vector2.zero || upB == Vector2.zero || Vector2.Dot(upA, upB) > 0.98f;
+			// (a cabin without seats only says up is its own y, which is a guess)
+			bool hasUpA = hatchA.internalModel.seats.Count > 0, hasUpB = hatchB.internalModel.seats.Count > 0;
+			Vector2 knownUpA = hasUpA ? upA : Vector2.zero, knownUpB = hasUpB ? upB : Vector2.zero;
+			bool isAcross = (hasUpA && Math.Abs(wayUpA.z) > 0.7f) || (hasUpB && Math.Abs(wayUpB.z) > 0.7f); // the join goes through a floor or a ceiling
+			DoorShape door = null;
 
 			Opening opening = null;
 			Lining[] linings = null;
-			string reason = null;
+			string reason = null, details = null;
 			Task task = new Task(() =>
 			{
 				EndView a1 = joint.A.View, b1 = joint.B.View;
@@ -263,14 +297,45 @@ namespace FreeBuildIVA
 				List<Back> backsA, backsB;
 				List<Segment> outlineA = Outline(0, a1, piecesA, out backsA), outlineB = Outline(1, b1, piecesB, out backsB);
 				Slicer.Snap(outlineB, outlineA);
+				Sketch("A", outlineA);
+				Sketch("B", outlineB);
 				Opening found = Opening.Find(outlineA, outlineB, a1.IsChamber, b1.IsChamber);
-				if (found == null) { reason = "couldn't work out the shape"; return; }
+				if (found == null)
+				{
+					// A doorway doesn't need the shape the two have in common, only room on both sides
+					if (a1.IsChamber || b1.IsChamber) { reason = "couldn't work out the shape"; return; }
+					Opening shape;
+					string made;
+					linings = MakeDoorway(a1, b1, piecesA, piecesB, outlineA, outlineB, knownUpA, knownUpB, isAcross, 0, out shape, out door, out made);
+					if (linings == null) { door = null; reason = made; details = "no shape in common"; return; }
+					shape.ForgetDetails();
+					reason = "no shape in common, cut at " + a1.SliceDepth.ToString("0.00") + " and " + b1.SliceDepth.ToString("0.00") + ", walls at " + a1.WallDepth.ToString("0.00") + " and " + b1.WallDepth.ToString("0.00") + ", " + made;
+					opening = shape;
+					return;
+				}
 				string sizes = found.Area.ToString("0.0") + " shared, " + found.AreaA.ToString("0.0") + " and " + found.AreaB.ToString("0.0") + " square metres";
 				bool similar = found.Area > Math.Max(found.AreaA, found.AreaB) * SimilarSize;
 				bool wholeRoom = found.Area > WholeRoom && found.Area > Math.Min(found.AreaA, found.AreaB) * 0.75f;
-				bool wholeChamber = (found.IsCompartment || a1.IsChamber || b1.IsChamber) && found.Area > Math.Min(found.AreaA, found.AreaB) * 0.85f;
+				bool isChamber = found.IsCompartment || a1.IsChamber || b1.IsChamber, wholeChamber = isChamber && found.Area > Math.Min(found.AreaA, found.AreaB) * 0.85f;
 				sizes += (found.IsCompartment ? ", only its chamber" : "") + ", cut at " + a1.SliceDepth.ToString("0.00") + " and " + b1.SliceDepth.ToString("0.00") + ", walls at " + a1.WallDepth.ToString("0.00") + " and " + b1.WallDepth.ToString("0.00");
-				if (found.Area < SmallestOpening || !(similar || wholeRoom || wholeChamber))
+				bool fits = found.Area >= SmallestOpening && (similar || wholeRoom || wholeChamber);
+				if (Debugging) foreach (Opening.Edge e in found.Edges) Sketch(e.SolidA && e.SolidB ? "both" : e.SolidA ? "onlyA" : "onlyB", e.X0, e.Y0, e.X1, e.Y1);
+
+				// The whole wall only goes between cabins of the same shape. Anywhere else the edges would follow every beam and
+				// shelf of both, so those get a doorway.
+				if (!isChamber && !(fits && !isAcross && IsAlike(found)))
+				{
+					Opening shape;
+					string made;
+					linings = MakeDoorway(a1, b1, piecesA, piecesB, outlineA, outlineB, knownUpA, knownUpB, isAcross, found.AreaA < found.AreaB ? 0 : 1, out shape, out door, out made);
+					if (linings == null) { door = null; reason = made; details = sizes; return; } // (the builder shows the reason to the player)
+					found.ForgetDetails();
+					shape.ForgetDetails();
+					reason = sizes + ", " + made;
+					opening = shape;
+					return;
+				}
+				if (!fits)
 				{
 					reason = "the two sides are too different (" + sizes + ")";
 					return;
@@ -286,22 +351,6 @@ namespace FreeBuildIVA
 					}
 				}
 				sizes += ", plain " + found.Plainness.ToString("0.00");
-				int plainSide = 0;
-				string seen = "";
-				Vector2 sill = Vector2.zero;
-				List<Segment> doorway = a1.IsChamber || b1.IsChamber ? null : PlainDoorway(found, outlineA, outlineB, piecesA, piecesB, upright, out plainSide, out seen, out sill);
-				sizes += seen;
-				if (doorway != null)
-				{
-					Opening framed = plainSide == 0 ? Opening.Find(doorway, outlineB, true, false) : Opening.Find(outlineA, doorway, false, true);
-					if (framed != null && framed.Area > SmallestOpening)
-					{
-						found = framed;
-						if (plainSide == 0) outlineA = doorway; else outlineB = doorway;
-						sizes += ", as a doorway of " + found.Area.ToString("0.0");
-					}
-					else sill = Vector2.zero;
-				}
 				Taper taper = a1.IsChamber || b1.IsChamber ? null : Taper.Find(found, outlineA, outlineB);
 				if (taper != null)
 				{
@@ -341,7 +390,6 @@ namespace FreeBuildIVA
 				CutAll(piecesB, found, b1, outlineB);
 				AddBacks(linings[0], a1, piecesA, backsA, found);
 				AddBacks(linings[1], b1, piecesB, backsB, found);
-				if (sill != Vector2.zero) AddSill(linings[0], a1, b1, upright, sill);
 				if (isLevel) sizes += Bridge(linings, piecesA, piecesB, a1, b1, found, upright);
 				found.ForgetDetails();
 				reason = sizes;
@@ -352,12 +400,19 @@ namespace FreeBuildIVA
 			if (opening == null)
 			{
 				joint.Problem = task.Error != null ? "something went wrong" : reason;
-				OpenDoorways.Log("wall kept between " + name + ": " + (task.Error ?? reason));
+				OpenDoorways.Log("wall kept between " + name + ": " + (task.Error ?? reason + (details == null ? "" : " (" + details + ")")));
 				yield break;
 			}
 			if (hatchA == null || hatchB == null) yield break; // unloaded while we were working
 
 			joint.Opening = opening;
+			joint.A.IsDoorway = joint.B.IsDoorway = door != null;
+			if (door != null)
+			{
+				joint.A.DoorFrom = door.CutFrom[0];
+				joint.B.DoorFrom = door.CutFrom[1];
+				joint.A.IsTightDoor = joint.B.IsTightDoor = door.IsTight;
+			}
 			Apply(joint.A, piecesA);
 			Apply(joint.B, piecesB);
 			AddLining(joint.A, linings[0], piecesA);
@@ -384,6 +439,7 @@ namespace FreeBuildIVA
 				Task task = new Task(() =>
 				{
 					foreach (Piece piece in pieces) Place(piece);
+					if (side.IsDoorway) { CutDoorway(side == joint.A ? 0 : 1, pieces, joint.Opening, side.View, side.DoorFrom, side.IsTightDoor); return; }
 					List<Back> backs;
 					CutAll(pieces, joint.Opening, side.View, Outline(0, side.View, pieces, out backs), side.Region);
 				});
@@ -392,6 +448,11 @@ namespace FreeBuildIVA
 				else if (interior.Model != null) Apply(side, pieces);
 			}
 		}
+
+		// The same shape, near enough: both walls go and each cabin's own surfaces carry on into the other
+		static bool IsAlike(Opening shared) { return shared.Area > Math.Max(shared.AreaA, shared.AreaB) * SameShape; }
+
+		const float SameShape = 0.88f; // how much of the bigger cabin's shape the two have to share to count as the same
 
 		const float Furthest = 4.5f; // metres from hatch to hatch: enough for a long adapter between the two cabins
 
@@ -460,6 +521,10 @@ namespace FreeBuildIVA
 			Matrix4x4 worldToJoint = side.InteriorToJoint * model.transform.worldToLocalMatrix;
 			List<Piece> pieces = new List<Piece>();
 			Dictionary<InternalProp, Prop> props = new Dictionary<InternalProp, Prop>();
+			foreach (InternalSeat seat in model.seats)
+			{
+				if (seat != null && seat.internalProp != null && seat.internalProp.hasModel && !props.ContainsKey(seat.internalProp)) props.Add(seat.internalProp, new Prop { IsSeat = true });
+			}
 
 			foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>())
 			{
@@ -799,13 +864,15 @@ namespace FreeBuildIVA
 			return end;
 		}
 
-		static List<Segment> Slice(int side, EndView view, float depth, List<Piece> pieces)
+		static List<Segment> Slice(int side, EndView view, float depth, List<Piece> pieces, bool withFurniture = false)
 		{
 			List<Segment> outline = new List<Segment>();
 			for (int i = 0; i < pieces.Count; ++i)
 			{
 				Piece piece = pieces[i];
-				if (piece.IsHatch || piece.IsProp || !piece.IsVisible) continue;
+				if (withFurniture && piece.GoesThrough) continue;
+				// (other hatches count as furniture too: without them the cabin's outline has a hole where each one is)
+				if (piece.IsHatch || !piece.IsVisible || (piece.IsProp && !(withFurniture && (piece.Prop.IsFurniture || piece.Prop.IsHatch)))) continue;
 				for (int s = 0; s < piece.Triangles.Length; ++s)
 				{
 					int look = s < piece.CanCopyLook.Length && piece.CanCopyLook[s] ? i * 64 + s : -1;
@@ -926,21 +993,27 @@ namespace FreeBuildIVA
 		static void CutAll(List<Piece> pieces, Opening opening, EndView view, List<Segment> outline, Opening region = null)
 		{
 			RemoveProps(pieces, opening, view, region ?? opening);
-			if (region != null) opening = region;
+			CutPieces(pieces, region ?? opening, view.Outward, view.SliceDepth, region != null ? 0.03f : 0.0015f, outline);
+		}
+
+		// Takes everything inside a shape out of a cabin's end, from "depth" on, and whatever is within "margin" of that shape
+		static void CutPieces(List<Piece> pieces, Opening opening, float outward, float depth, float margin, List<Segment> outline, float solidBack = 0.1f)
+		{
 			for (int i = 0; i < pieces.Count; ++i)
 			{
 				Piece piece = pieces[i];
 				if (piece.IsHatch) continue;
 				bool solid = piece.Collider != null;
-				if (solid) piece.Cut = new MeshCut(opening, view.Outward, view.SliceDepth - 0.1f, 0.05f, piece.Points, 0.1f);
-				else piece.Cut = new MeshCut(opening, view.Outward, view.SliceDepth, region != null ? 0.03f : 0.0015f, piece.Points, SmallestEdge);
+				float from = piece.GoesThrough ? 1e6f : depth; // (nothing is that far out, so nothing of it gets cut)
+				if (solid) piece.Cut = new MeshCut(opening, outward, from - solidBack, 0.05f, piece.Points, 0.1f);
+				else piece.Cut = new MeshCut(opening, outward, from, margin, piece.Points, SmallestEdge);
 
 				piece.NewTriangles = new List<int>[piece.Triangles.Length];
 				for (int s = 0; s < piece.Triangles.Length; ++s)
 				{
 					if (piece.IsProp && (piece.Prop.IsRemoved || !solid)) { piece.NewTriangles[s] = new List<int>(); continue; } // all or nothing
 					IList<int> triangles = piece.Triangles[s];
-					if (!solid && Has(piece.UV, piece))
+					if (!solid && outline != null && Has(piece.UV, piece))
 					{
 						int look = i * 64 + s;
 						List<Segment> lines = outline.FindAll(line => line.Look == look && line.Back > 0);
@@ -1049,6 +1122,18 @@ namespace FreeBuildIVA
 			side.Lining.layer = InteriorLayer;
 			if (lining.Points.Count == 0) return;
 
+			// On the layer of the walls it carries on from. A cabin's own lamps often shine on just one of the two layers its
+			// pieces can be on, and on the other one the lining would be much darker than the wall beside it.
+			int onInterior = 0, onKerbals = 0;
+			foreach (KeyValuePair<int, List<int>> part in lining.Triangles)
+			{
+				int look = part.Key >= Lining.Plain ? part.Key % Lining.Plain : part.Key;
+				if (look < 0 || look / 64 >= pieces.Count || pieces[look / 64].Filter == null) continue;
+				int layer = pieces[look / 64].Filter.gameObject.layer;
+				if (layer == InteriorLayer) onInterior += part.Value.Count; else if (layer == KerbalLayer) onKerbals += part.Value.Count;
+			}
+			if (onKerbals > onInterior) side.Lining.layer = KerbalLayer;
+
 			Matrix4x4 toInterior = side.InteriorToJoint.inverse;
 			Vector3[] points = new Vector3[lining.Points.Count], normals = new Vector3[points.Length];
 			Vector4[] tangents = new Vector4[points.Length];
@@ -1056,7 +1141,10 @@ namespace FreeBuildIVA
 			{
 				points[i] = toInterior.MultiplyPoint3x4(lining.Points[i]);
 				normals[i] = toInterior.MultiplyVector(lining.Normals[i]).normalized;
-				Vector3 along = toInterior.MultiplyVector(Vector3.Cross(lining.Normals[i], Vector3.forward)).normalized;
+				// (a surface facing straight along the join has no "across": without a real tangent a bump-mapped material shades it nearly black)
+				Vector3 across = Vector3.Cross(lining.Normals[i], Vector3.forward);
+				if (across.sqrMagnitude < 0.01f) across = Vector3.Cross(lining.Normals[i], Vector3.up);
+				Vector3 along = toInterior.MultiplyVector(across).normalized;
 				tangents[i] = new Vector4(along.x, along.y, along.z, 1);
 			}
 
@@ -1073,7 +1161,7 @@ namespace FreeBuildIVA
 			foreach (KeyValuePair<int, List<int>> part in lining.Triangles)
 			{
 				mesh.SetTriangles(part.Value, n);
-				materials[n++] = MaterialFor(part.Key, pieces);
+				materials[n++] = MaterialFor(part.Key, pieces, lining);
 			}
 			mesh.RecalculateBounds();
 			side.Lining.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -1105,9 +1193,56 @@ namespace FreeBuildIVA
 			}
 		}
 
-		static Material MaterialFor(int look, List<Piece> pieces)
+		static readonly Dictionary<Material, Dictionary<int, Material>> plain = new Dictionary<Material, Dictionary<int, Material>>();
+		static Texture2D noBumps;
+
+		// A material in one plain colour (see Lining.PlainLook)
+		static Material Plain(Material material, Color32 colour)
+		{
+			if (material == null) return null;
+			Dictionary<int, Material> copies;
+			if (!plain.TryGetValue(material, out copies))
+			{
+				foreach (Material gone in new List<Material>(plain.Keys)) if (gone == null) plain.Remove(gone); // (their cabins have been unloaded)
+				plain.Add(material, copies = new Dictionary<int, Material>());
+			}
+			int key = colour.r | colour.g << 8 | colour.b << 16 | colour.a << 24;
+			Material copy;
+			if (copies.TryGetValue(key, out copy) && copy != null) return copy;
+
+			Texture2D swatch = new Texture2D(4, 4, TextureFormat.RGBA32, false) { name = "FreeBuildIVA plain" };
+			Color32[] dots = new Color32[16];
+			for (int i = 0; i < dots.Length; ++i) dots[i] = colour;
+			swatch.SetPixels32(dots);
+			swatch.Apply();
+			copy = new Material(material) { name = material.name + " (plain)", mainTexture = swatch };
+			if (material.HasProperty("_BumpMap") && material.GetTexture("_BumpMap") != null)
+			{
+				if (noBumps == null)
+				{
+					// (the game's shaders read a bump's lean from the alpha and the green, so those two are the ones in the middle)
+					noBumps = new Texture2D(4, 4, TextureFormat.RGBA32, false, true) { name = "FreeBuildIVA no bumps" };
+					Color32[] level = new Color32[16];
+					for (int i = 0; i < level.Length; ++i) level[i] = new Color32(255, 128, 255, 128);
+					noBumps.SetPixels32(level);
+					noBumps.Apply();
+				}
+				copy.SetTexture("_BumpMap", noBumps);
+			}
+			copies[key] = copy;
+			return copy;
+		}
+
+		static Material MaterialFor(int look, List<Piece> pieces, Lining lining)
 		{
 			if (look == Lining.FrameLook) return Frame;
+			if (look >= Lining.Plain)
+			{
+				Color32 colour = lining.PlainColours[look / Lining.Plain - 1];
+				look %= Lining.Plain;
+				Material[] materials = pieces[look / 64].Materials;
+				return Plain(materials[Math.Min(look % 64, materials.Length - 1)], colour);
+			}
 			if (look >= 0)
 			{
 				Material[] materials = pieces[look / 64].Materials;
