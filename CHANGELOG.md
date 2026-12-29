@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.12.1
+
+- The builder in the hangar sees which cabins are joined by a part that kerbals can only pass through, like the Mk2 to 1.25m adapters, decouplers and fuel tanks set to Passable. Before, it showed a way outside there, so you couldn't pick a door, no door or no wall.
+- A whole wall can come out over a gap of up to 4.5 m now, enough for the long Mk2 adapter. It was 3 m.
+- When a fuel tank between two cabins is still Blocked, the builder says so, and how to open it.
+- A wall that can't come out keeps its door frame and tunnel. They used to disappear in the hangar.
+
 ## 0.12.0
 
 - Two buttons for testing while you build in flight, like in FreeBuildEVA. Instabuild: everything is free and finished at once, also what was still being built, and without an engineer. Bankroll: materials are free, building still takes time. What you get for free comes with full tanks, and gives nothing back when you take it out.

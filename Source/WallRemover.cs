@@ -154,6 +154,7 @@ namespace FreeBuildIVA
 				Joint joint = joints[i];
 				if (IsJoined(joint.A, joint.B, isOpen) && IsJoined(joint.B, joint.A, isOpen))
 				{
+					if (joint.Opening == null) continue; // a wall that stays keeps its frame too
 					KeepHatchHidden(joint.A);
 					KeepHatchHidden(joint.B);
 					continue;
@@ -369,6 +370,8 @@ namespace FreeBuildIVA
 			}
 		}
 
+		const float Furthest = 4.5f; // metres from hatch to hatch: enough for a long adapter between the two cabins
+
 		static string CheckJoint(FreeIvaHatch a, FreeIvaHatch b, out Vector3 axis)
 		{
 			Vector3 between = b.transform.position - a.transform.position;
@@ -379,7 +382,7 @@ namespace FreeBuildIVA
 			if (axis.sqrMagnitude < 0.5f) return "can't tell which way it faces";
 			if (hasA && hasB && Vector3.Dot(outA, outB) > -0.95f) return "the hatches don't face each other";
 			float along = Vector3.Dot(between, axis);
-			if (along < -0.3f || along > 3) return "the hatches are " + along.ToString("0.0") + " m apart";
+			if (along < -0.3f || along > Furthest) return "the hatches are " + along.ToString("0.0") + " m apart";
 			if ((between - axis * along).magnitude > 0.5f) return "the hatches don't line up";
 			if (Spins(a) || Spins(b)) return "one side spins";
 			return null;

@@ -512,16 +512,13 @@ namespace FreeBuildIVA.Builder
 		// Whether this leads into another cabin
 		bool LeadsSomewhere(HatchInfo hatch)
 		{
-			AttachNode node = Part == null || hatch.Node == "" ? null : Part.FindAttachNode(hatch.Node);
-			ModuleInteriorLayout other = node == null || node.attachedPart == null ? null : ModuleInteriorLayout.On(node.attachedPart);
-			InternalModel cabin = other == null || other.InteriorName == null ? null : PartLoader.GetInternalPart(other.InteriorName);
+			Part next;
+			AttachNode arrival;
+			if (!Passage.Find(Part, hatch.Node, out next, out arrival)) return false;
+			InternalModel cabin = PartLoader.GetInternalPart(ModuleInteriorLayout.On(next).InteriorName);
 			if (cabin == null) return false;
 			// some cabins have no hatch on that side: then this is still a way outside
-			foreach (FreeIvaHatch facing in cabin.GetComponentsInChildren<FreeIvaHatch>(true))
-			{
-				AttachNode back = string.IsNullOrEmpty(facing.attachNodeId) ? null : node.attachedPart.FindAttachNode(facing.attachNodeId);
-				if (back != null && back.attachedPart == Part) return true;
-			}
+			foreach (FreeIvaHatch facing in cabin.GetComponentsInChildren<FreeIvaHatch>(true)) if (facing.attachNodeId == arrival.id) return true;
 			return false;
 		}
 

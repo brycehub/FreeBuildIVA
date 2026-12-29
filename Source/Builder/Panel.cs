@@ -638,6 +638,7 @@ namespace FreeBuildIVA.Builder
 
 		static readonly string[] wayLabels = { "Door", "No door", "No wall" }, sideLabels = { "Opens in", "Opens out" }, sideTips = { "The door swings into this cabin", "The door swings into the cabin next door" };
 		static readonly string[] exitLabels = { "Exit", "No exit" }, exitTips = { "This way outside stays", "Take the hatch out and close the wall" };
+		const string blockedTip = "This part is in the way. Finish here, right-click it in the hangar and set FreeIva to Passable. It holds less fuel then.";
 		static readonly string[] wayTips = { "The wall and the door stay", "Take the door out, keep the wall", "Take the whole wall out, so it's one big room" };
 
 		public void SetWays(Room here, List<Way> ways, List<Room.HatchInfo> exits)
@@ -684,16 +685,17 @@ namespace FreeBuildIVA.Builder
 				row.Room = here;
 				row.Exit = isExit ? exits[i - ways.Count] : null;
 				row.Way = isExit ? null : ways[i];
+				string blocker = isExit ? session.BlockerAt(here, row.Exit) : null;
 				if (row.Buttons[2].gameObject.activeSelf == isExit) row.Buttons[2].gameObject.SetActive(!isExit);
 				for (int s = 0; s < 2; ++s)
 				{
-					string label = isExit ? exitLabels[s] : wayLabels[s];
+					string label = isExit ? blocker != null && s == 0 ? "Hatch" : exitLabels[s] : wayLabels[s];
 					if (row.Buttons[s].Label.text != label) row.Buttons[s].Label.text = label;
-					row.Buttons[s].Tip = isExit ? exitTips[s] : wayTips[s];
+					row.Buttons[s].Tip = isExit ? blocker != null && s == 0 ? blockedTip : exitTips[s] : wayTips[s];
 				}
 				if (isExit)
 				{
-					string where = "Outside  " + Ui.Faint(Way.SideOf(here, row.Exit.Outward(here)));
+					string where = blocker != null ? "Blocked  " + Ui.Faint(blocker) : "Outside  " + Ui.Faint(Way.SideOf(here, row.Exit.Outward(here)));
 					if (row.Name.text != where) row.Name.text = where;
 					bool isSealed = here.Sealed.Contains(row.Exit.Key);
 					row.Buttons[0].IsLit = !isSealed;

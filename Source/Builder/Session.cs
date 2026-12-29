@@ -414,6 +414,25 @@ namespace FreeBuildIVA.Builder
 			return found;
 		}
 
+		readonly Dictionary<Room.HatchInfo, string> blockers = new Dictionary<Room.HatchInfo, string>();
+		bool hasToldAboutBlocker;
+
+		// The name of the part that blocks this way to another cabin, or null
+		public string BlockerAt(Room room, Room.HatchInfo hatch)
+		{
+			string name;
+			if (blockers.TryGetValue(hatch, out name)) return name;
+			Part part = Passage.Blocker(room.Part, hatch.Node);
+			name = part == null || part.partInfo == null ? null : part.partInfo.title;
+			blockers.Add(hatch, name);
+			if (name != null && !hasToldAboutBlocker)
+			{
+				hasToldAboutBlocker = true;
+				panel.Say(name + " is blocked: " + (stage.IsHangar ? "set it to Passable in its menu" : "only the hangar can change that"));
+			}
+			return name;
+		}
+
 		public void SetExit(Room room, Room.HatchInfo hatch, bool isSealed)
 		{
 			if (!room.IsReady || room.Sealed.Contains(hatch.Key) == isSealed) return;

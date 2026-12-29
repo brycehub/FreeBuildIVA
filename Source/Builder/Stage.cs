@@ -297,13 +297,14 @@ namespace FreeBuildIVA.Builder
 			{
 				foreach (Room.HatchInfo hatch in pair.Value.Hatches)
 				{
-					AttachNode node = hatch.Node == "" ? null : pair.Key.FindAttachNode(hatch.Node);
-					Room other = node == null || node.attachedPart == null ? null : cores.TryGetValue(node.attachedPart, out other) ? other : RoomOf(node.attachedPart); // a ring itself leads nowhere, its core does
+					Part cabin;
+					AttachNode arrival;
+					if (!Passage.Find(pair.Key, hatch.Node, out cabin, out arrival)) continue;
+					Room other = cores.TryGetValue(cabin, out other) ? other : RoomOf(cabin); // a ring itself leads nowhere, its core does
 					if (other == null) continue;
 					foreach (Room.HatchInfo facing in other.Hatches)
 					{
-						AttachNode back = facing.Node == "" ? null : node.attachedPart.FindAttachNode(facing.Node);
-						if (back == null || back.attachedPart != pair.Key) continue;
+						if (facing.Node != arrival.id) continue;
 						bool isKnown = false;
 						foreach (Way known in ways) isKnown |= known.HatchA == facing && known.HatchB == hatch;
 						if (isKnown) continue;
