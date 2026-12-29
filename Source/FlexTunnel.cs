@@ -39,6 +39,16 @@ namespace FreeBuildIVA
 		int folds;
 		bool isBroken;
 
+		public static bool IsPort(Part part)
+		{
+			ConfigNode config = part == null || part.partInfo == null ? null : part.partInfo.internalConfig;
+			string name = config == null ? null : config.GetValue("name");
+			return name != null && name.StartsWith("FreeBuildIVA_FlexTube", StringComparison.Ordinal);
+		}
+
+		// The end at the cabin, which has no door of its own
+		public static bool IsStart(FreeIvaHatch hatch) { return IsIn(hatch) && string.IsNullOrEmpty(hatch.dockingPortNodeName); }
+
 		public static bool IsIn(FreeIvaHatch hatch) { return hatch != null && hatch.internalModel != null && hatch.internalModel.GetComponentInChildren<FlexTunnel>(true) != null; }
 
 		void Start()

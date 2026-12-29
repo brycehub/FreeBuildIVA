@@ -685,19 +685,19 @@ namespace FreeBuildIVA.Builder
 				row.Room = here;
 				row.Exit = isExit ? exits[i - ways.Count] : null;
 				row.Way = isExit ? null : ways[i];
-				string blocker = isExit ? session.BlockerAt(here, row.Exit) : null;
+				string port = isExit ? session.PortAt(here, row.Exit) : null, blocker = isExit && port == null ? session.BlockerAt(here, row.Exit) : null;
 				if (row.Buttons[2].gameObject.activeSelf == isExit) row.Buttons[2].gameObject.SetActive(!isExit);
 				for (int s = 0; s < 2; ++s)
 				{
-					string label = isExit ? blocker != null && s == 0 ? "Hatch" : exitLabels[s] : wayLabels[s];
+					string label = isExit && port == null ? blocker != null && s == 0 ? "Hatch" : exitLabels[s] : wayLabels[s];
 					if (row.Buttons[s].Label.text != label) row.Buttons[s].Label.text = label;
-					row.Buttons[s].Tip = isExit ? blocker != null && s == 0 ? blockedTip : exitTips[s] : wayTips[s];
+					row.Buttons[s].Tip = isExit && port == null ? blocker != null && s == 0 ? blockedTip : exitTips[s] : wayTips[s];
 				}
 				if (isExit)
 				{
-					string where = blocker != null ? "Blocked  " + Ui.Faint(blocker) : "Outside  " + Ui.Faint(Way.SideOf(here, row.Exit.Outward(here)));
+					string where = blocker != null ? "Blocked  " + Ui.Faint(blocker) : (port ?? "Outside") + "  " + Ui.Faint(Way.SideOf(here, row.Exit.Outward(here)));
 					if (row.Name.text != where) row.Name.text = where;
-					bool isSealed = here.Sealed.Contains(row.Exit.Key);
+					bool isSealed = port != null ? session.IsPortOpen(here, row.Exit) : here.Sealed.Contains(row.Exit.Key);
 					row.Buttons[0].IsLit = !isSealed;
 					row.Buttons[1].IsLit = isSealed;
 					row.Buttons[0].IsOff = row.Buttons[1].IsOff = !here.IsReady;

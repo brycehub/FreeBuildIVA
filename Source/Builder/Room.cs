@@ -514,7 +514,7 @@ namespace FreeBuildIVA.Builder
 		{
 			Part next;
 			AttachNode arrival;
-			if (!Passage.Find(Part, hatch.Node, out next, out arrival)) return false;
+			if (!Passage.Find(Part, hatch.Node, out next, out arrival)) return Passage.PortAt(Part, hatch.Node) != null;
 			InternalModel cabin = PartLoader.GetInternalPart(ModuleInteriorLayout.On(next).InteriorName);
 			if (cabin == null) return false;
 			// some cabins have no hatch on that side: then this is still a way outside

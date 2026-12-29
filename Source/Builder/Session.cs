@@ -181,6 +181,7 @@ namespace FreeBuildIVA.Builder
 				foreach (Item item in room.Items) Own(item);
 				room.IsReady = true;
 				foreach (Way way in ways) if ((way.A == room || way.B == room) && way.A.IsReady && way.B.IsReady && way.State != Way.Closed) ShowWay(way);
+				foreach (Room.HatchInfo exit in Exits(room)) if (PortAt(room, exit) != null) stage.ShowPort(exit, IsPortOpen(room, exit));
 				if (room == first && stage.CanSettleIn) stage.GoTo(room); // now that it's known where the walls are
 			}
 		}
@@ -435,13 +436,45 @@ namespace FreeBuildIVA.Builder
 
 		public void SetExit(Room room, Room.HatchInfo hatch, bool isSealed)
 		{
-			if (!room.IsReady || room.Sealed.Contains(hatch.Key) == isSealed) return;
+			if (!room.IsReady || (PortAt(room, hatch) != null ? IsPortOpen(room, hatch) : room.Sealed.Contains(hatch.Key)) == isSealed) return;
 			ShowExit(room, hatch, isSealed);
 			Commit(new Step { ExitRoom = room, Exit = hatch, IsSealed = isSealed });
 		}
 
+		// ---- doors to flexible docking ports: the tunnel in there isn't a cabin, so they're with the exits ----
+
+		readonly Dictionary<Room.HatchInfo, string> ports = new Dictionary<Room.HatchInfo, string>();
+		readonly JoinedView usual = new JoinedView();
+
+		// The name of the flexible port behind this exit, or null
+		public string PortAt(Room room, Room.HatchInfo hatch)
+		{
+			string name;
+			if (ports.TryGetValue(hatch, out name)) return name;
+			Part part = Passage.PortAt(room.Part, hatch.Node);
+			name = part == null ? null : part.partInfo.title;
+			ports.Add(hatch, name);
+			return name;
+		}
+
+		// Whether its door is gone
+		public bool IsPortOpen(Room room, Room.HatchInfo hatch)
+		{
+			int state;
+			if (!room.Ways.TryGetValue(hatch.Key, out state)) state = hatch.Hatch == null ? Way.Closed : usual.Usual(hatch.Hatch, hatch.Hatch);
+			return state != Way.Closed;
+		}
+
+		// For an exit "sealed" means that the hatch is gone and the wall is closed, for a port that the door is gone
 		void ShowExit(Room room, Room.HatchInfo hatch, bool isSealed)
 		{
+			if (PortAt(room, hatch) != null)
+			{
+				room.Ways[hatch.Key] = isSealed ? Way.NoDoor : Way.Closed;
+				stage.ShowPort(hatch, isSealed);
+				lookAgainUntil = Time.unscaledTime + 1.5f;
+				return;
+			}
 			room.Seal(hatch, isSealed);
 			lookAgainUntil = Time.unscaledTime + 1.5f;
 		}
@@ -689,7 +722,8 @@ namespace FreeBuildIVA.Builder
 				Bounds bounds;
 				if (Item.Measure(pointedExit.Prop, new[] { pointedExit.Prop }, out bounds)) marker.Show(pointedExit.Prop, bounds, Marker.Hover, View);
 				isNamed = true;
-				panel.ShowBubble("Way outside   " + Ui.Faint("Del takes it out"));
+				string port = PortAt(pointedExitRoom, pointedExit);
+				panel.ShowBubble((port == null ? "Way outside" : (IsPortOpen(pointedExitRoom, pointedExit) ? "Doorway to " : "Door to ") + port) + (port != null && IsPortOpen(pointedExitRoom, pointedExit) ? "" : "   " + Ui.Faint("Del takes it out")));
 				if (Input.GetMouseButtonDown(0)) panel.Say("Press Del to take it out, or use the Doorways box on the right");
 				return;
 			}
@@ -1543,11 +1577,11 @@ namespace FreeBuildIVA.Builder
 
 		public Room Here { get { return View == null ? null : Nearest(View.transform.position); } }
 
-		static bool IsChanged(Room room, List<Way> ways, List<Room.HatchInfo> exits)
+		bool IsChanged(Room room, List<Way> ways, List<Room.HatchInfo> exits)
 		{
 			foreach (Item item in room.Items) if (item.IsStock ? item.Gone || item.HasMoved : !item.Gone) return true;
 			foreach (Way way in ways) if (way.IsDecided) return true;
-			foreach (Room.HatchInfo exit in exits) if (room.Sealed.Contains(exit.Key)) return true;
+			foreach (Room.HatchInfo exit in exits) if (PortAt(room, exit) != null ? room.Ways.ContainsKey(exit.Key) : room.Sealed.Contains(exit.Key)) return true;
 			return room.Missing.Count > 0;
 		}
 
@@ -1599,6 +1633,16 @@ namespace FreeBuildIVA.Builder
 				}
 				foreach (Room.HatchInfo exit in Exits(room))
 				{
+					if (PortAt(room, exit) != null)
+					{
+						if (!room.Ways.ContainsKey(exit.Key)) continue;
+						bool wasOpen = IsPortOpen(room, exit);
+						room.Ways.Remove(exit.Key);
+						bool isOpen = IsPortOpen(room, exit);
+						stage.ShowPort(exit, isOpen);
+						if (wasOpen != isOpen) all.More.Add(new Step { ExitRoom = room, Exit = exit, IsSealed = isOpen });
+						continue;
+					}
 					if (!room.Sealed.Contains(exit.Key)) continue;
 					ShowExit(room, exit, false);
 					all.More.Add(new Step { ExitRoom = room, Exit = exit, IsSealed = false });

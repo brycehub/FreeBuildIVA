@@ -92,7 +92,17 @@ namespace FreeBuildIVA.Builder
 
 		public static int Answer(FreeIvaHatch a, FreeIvaHatch b)
 		{
+			// a flexible port has nothing to keep it in, so only the cabin knows
+			if (FlexTunnel.IsIn(b)) return Alone(a);
+			if (FlexTunnel.IsIn(a)) return Alone(b);
 			return Between(WaysOf(a), KeyOf(a), WaysOf(b), KeyOf(b));
+		}
+
+		static int Alone(FreeIvaHatch hatch)
+		{
+			System.Collections.Generic.Dictionary<string, int> ways = WaysOf(hatch);
+			int state;
+			return ways != null && ways.TryGetValue(KeyOf(hatch), out state) ? Mathf.Min(state, NoDoor) : -1;
 		}
 
 		static string KeyOf(FreeIvaHatch hatch) { return !string.IsNullOrEmpty(hatch.attachNodeId) ? hatch.attachNodeId : "dock:" + hatch.dockingPortNodeName; }

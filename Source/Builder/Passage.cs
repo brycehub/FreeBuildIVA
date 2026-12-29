@@ -35,6 +35,27 @@ namespace FreeBuildIVA.Builder
 			return false;
 		}
 
+		// The flexible docking port that a hatch at this attachment point leads to, or null. It has a tunnel instead of a cabin.
+		public static Part PortAt(Part from, string node)
+		{
+			AttachNode way = from == null || string.IsNullOrEmpty(node) ? null : from.FindAttachNode(node);
+			Part last = from;
+			for (int i = 0; i < 100 && way != null && way.attachedPart != null; ++i)
+			{
+				Part next = way.attachedPart;
+				AttachNode back = next.FindAttachNodeByPart(last);
+				if (back == null) return null;
+				if (FlexTunnel.IsPort(next)) return back.id == "bottom" ? next : null;
+				ModuleInteriorLayout inside = ModuleInteriorLayout.On(next);
+				if (inside != null && inside.InteriorName != null) return null;
+				string far = FarEnd(next, back.id);
+				if (far == null) return null;
+				way = next.FindAttachNode(far);
+				last = next;
+			}
+			return null;
+		}
+
 		// A part that's in the way, but would let kerbals through to another cabin if it were switched to Passable. Fuel tanks
 		// come blocked, because a passage takes up part of the tank.
 		public static Part Blocker(Part from, string node)

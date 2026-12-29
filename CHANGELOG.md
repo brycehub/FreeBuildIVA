@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.2
+
+- The builder knows the flexible ports: their doorway has the port's name with Door and No door, instead of "Outside".
+- Rooms with doors that don't swing, like those of MMSEV and Planetary Base, lost their door for good as soon as a flexible port or a docking port was on it. They keep it now, and F opens it.
+
 ## 0.13.1
 
 - Flexible ports: no more looking outside past the tunnel when it's on a doorway that's bigger than the tunnel. There's a wall around it now.

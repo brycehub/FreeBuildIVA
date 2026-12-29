@@ -12,7 +12,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("FreeBuildIVA")]
 [assembly: AssemblyVersion(FreeBuildIVA.OpenDoorways.Version + ".0")]
-[assembly: KSPAssembly("FreeBuildIVA", 0, 13, 1)]
+[assembly: KSPAssembly("FreeBuildIVA", 0, 13, 2)]
 [assembly: KSPAssemblyDependency("FreeIva", 0, 2, 0)]
 
 namespace FreeBuildIVA
@@ -20,7 +20,7 @@ namespace FreeBuildIVA
 	[KSPAddon(KSPAddon.Startup.Flight, false)]
 	public class OpenDoorways : MonoBehaviour
 	{
-		public const string Version = "0.13.1";
+		public const string Version = "0.13.2";
 		const int FramesBetweenScans = 5;
 		const int ScansBeforeReport = 40; // gives FreeIva time to finish connecting hatches
 
@@ -131,7 +131,7 @@ namespace FreeBuildIVA
 
 				foreach (FreeIvaHatch hatch in HatchesIn(part))
 				{
-					if (settings.RemoveDoors && settings.KeepsAirlockDoor(hatch) && settings.KeepsDoor(hatch)) Doorway.ProtectDoor(hatch);
+					if (settings.HasDoorToKeep(hatch)) Doorway.ProtectDoor(hatch);
 					if (doorways.ContainsKey(hatch) || !ShouldBeOpen(hatch)) continue;
 
 					Doorway doorway = new Doorway(hatch);
@@ -344,6 +344,17 @@ namespace FreeBuildIVA
 				}
 				if (choice >= Choices.NoWall && !noWall.Contains(hatch)) noWall.Add(hatch);
 				else if (choice < Choices.NoWall) noWall.Remove(hatch);
+			}
+		}
+
+		// A door with nothing on show behind it, like one to a flexible port
+		public void ShowDoor(FreeIvaHatch hatch, bool isGone)
+		{
+			if (isGone && !opened.ContainsKey(hatch)) opened.Add(hatch, new Doorway(hatch, true));
+			else if (!isGone && opened.ContainsKey(hatch))
+			{
+				opened[hatch].ShowPieces();
+				opened.Remove(hatch);
 			}
 		}
 
@@ -570,9 +581,13 @@ namespace FreeBuildIVA
 			return settings;
 		}
 
+		// FreeIva takes some doors away for good, because of what's on the other side. Not if there should be one.
+		public bool HasDoorToKeep(FreeIvaHatch hatch) { return !hatch.enabled && ((RemoveDoors && KeepsAirlockDoor(hatch)) || HasDoor(hatch)) && KeepsDoor(hatch); }
+
 		// What the player chose for this doorway counts first
 		public bool KeepsDoor(FreeIvaHatch hatch)
 		{
+			if (FlexTunnel.IsStart(hatch)) return false;
 			if (!MayKeepDoor(hatch)) return false;
 			// every hatch comes with a door of its own, but one per doorway is enough
 			FreeIvaHatch other = hatch.ConnectedHatch;

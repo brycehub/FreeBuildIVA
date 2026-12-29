@@ -28,6 +28,7 @@ namespace FreeBuildIVA.Builder
 		public virtual IEnumerator Settle() { yield break; } // anything that has to finish before the player can grab things
 		public virtual IEnumerator Background() { yield break; } // anything that has to keep running
 		public abstract List<Way> FindWays(List<Room> rooms);
+		public virtual void ShowPort(Room.HatchInfo hatch, bool isOpen) { } // the door to a flexible port. In flight OpenDoorways sees to it.
 		public virtual void Show(Way way) { } // after the player changed it
 		public virtual string ProblemAt(Way way) { return null; }
 		public abstract bool HasGravity { get; set; }
@@ -344,6 +345,7 @@ namespace FreeBuildIVA.Builder
 		}
 
 		public override List<Way> FindWays(List<Room> rooms) { return ways; }
+		public override void ShowPort(Room.HatchInfo hatch, bool isOpen) { if (hatch.Hatch != null) walls.ShowDoor(hatch.Hatch, isOpen); }
 
 		public override IEnumerator Background() { return walls.Run(); }
 
