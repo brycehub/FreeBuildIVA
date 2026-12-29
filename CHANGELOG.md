@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.13.1
+
+- Flexible ports: no more looking outside past the tunnel when it's on a doorway that's bigger than the tunnel. There's a wall around it now.
+- The sun doesn't shine through the walls of the tunnel anymore
+- Doors close together: the prompt goes to the shut door you look at, not to an open one next to it or behind you. In an adapter with a docking port at the end it kept saying "Close hatch".
+
 ## 0.13.0
 
 - The flexible docking ports of the Flexible Docking mod have an inside: a soft tunnel that bends along with the port, so kerbals can get through once it's docked. All three sizes. They can climb in it too when it stands upright.

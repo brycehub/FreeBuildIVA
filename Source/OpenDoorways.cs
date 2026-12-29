@@ -12,7 +12,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("FreeBuildIVA")]
 [assembly: AssemblyVersion(FreeBuildIVA.OpenDoorways.Version + ".0")]
-[assembly: KSPAssembly("FreeBuildIVA", 0, 13, 0)]
+[assembly: KSPAssembly("FreeBuildIVA", 0, 13, 1)]
 [assembly: KSPAssemblyDependency("FreeIva", 0, 2, 0)]
 
 namespace FreeBuildIVA
@@ -20,7 +20,7 @@ namespace FreeBuildIVA
 	[KSPAddon(KSPAddon.Startup.Flight, false)]
 	public class OpenDoorways : MonoBehaviour
 	{
-		public const string Version = "0.13.0";
+		public const string Version = "0.13.1";
 		const int FramesBetweenScans = 5;
 		const int ScansBeforeReport = 40; // gives FreeIva time to finish connecting hatches
 
@@ -390,6 +390,8 @@ namespace FreeBuildIVA
 		{
 			FreeIvaHatch other = hatch.ConnectedHatch;
 			if (other == null || handlesField == null) return;
+			// with an adapter in between that door is somewhere else entirely, and this spot is right next to other doors
+			if (Vector3.Distance(hatch.transform.position, other.transform.position) > FarApart) return;
 			List<Transform> own = new List<Transform>();
 			foreach (Transform handle in hatch.HandleTransforms ?? new Transform[0]) if (handle != null && !lent.ContainsKey(handle)) own.Add(handle);
 			if (own.Count == 0) own.Add(hatch.transform);
@@ -420,6 +422,7 @@ namespace FreeBuildIVA
 			loaned.Clear();
 		}
 
+		const float FarApart = 0.7f;
 		readonly List<Transform> loaned = new List<Transform>();
 		static readonly FieldInfo handlesField = typeof(FreeIvaHatch).GetField("m_handleTransforms", BindingFlags.Instance | BindingFlags.NonPublic);
 		static readonly Dictionary<Transform, FreeIvaHatch> lent = new Dictionary<Transform, FreeIvaHatch>(); // handles, and the hatch they work now

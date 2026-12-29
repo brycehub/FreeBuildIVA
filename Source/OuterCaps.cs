@@ -10,7 +10,7 @@ namespace FreeBuildIVA
 	// so while someone is inside, they can go.
 	class OuterCaps
 	{
-		const int Directions = 48;
+		internal const int Directions = 48;
 		const float Deepest = 0.7f, Furthest = 0.4f;
 
 		class Skin
@@ -92,7 +92,7 @@ namespace FreeBuildIVA
 		// ---- finding the caps ----
 
 		// Where two parts meet, seen from one of them: Z points out of it
-		static bool JointOf(FreeIvaHatch hatch, out Matrix4x4 worldToJoint)
+		internal static bool JointOf(FreeIvaHatch hatch, out Matrix4x4 worldToJoint)
 		{
 			worldToJoint = Matrix4x4.identity;
 			Part part = hatch.part;
@@ -113,7 +113,7 @@ namespace FreeBuildIVA
 			return true;
 		}
 
-		static List<MeshFilter> MeshesOf(Part part)
+		internal static List<MeshFilter> MeshesOf(Part part)
 		{
 			List<MeshFilter> found = new List<MeshFilter>();
 			Transform model = part.transform.Find("model") ?? part.transform;
@@ -126,7 +126,7 @@ namespace FreeBuildIVA
 		}
 
 		// How far the part's hull reaches in each direction at the joint
-		static float[] Outline(List<MeshFilter> meshes, Matrix4x4 worldToJoint, float outward)
+		internal static float[] Outline(List<MeshFilter> meshes, Matrix4x4 worldToJoint, float outward)
 		{
 			float[] reach = new float[Directions];
 			foreach (MeshFilter filter in meshes)

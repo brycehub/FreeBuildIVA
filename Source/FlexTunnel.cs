@@ -24,11 +24,15 @@ namespace FreeBuildIVA
 
 		static readonly MethodInfo fitTube = typeof(FreeIvaHatch).GetMethod("SetTubeScale", BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public);
 
-		FreeIvaHatch end;
+		FreeIvaHatch end, start;
+		Mesh collar;
+		MeshCollider rim;
+		FreeIvaHatch collarOf;
 		Transform tip;
 		Mesh skin, solid;
 		MeshCollider wall;
 		Light lamp;
+		Material material;
 		readonly List<BoxCollider> grips = new List<BoxCollider>();
 		Vector3 drawnAt, drawnWay;
 		FreeIvaHatch drawnTo;
@@ -41,7 +45,7 @@ namespace FreeBuildIVA
 		{
 			if (!HighLogic.LoadedSceneIsFlight) return;
 			foreach (ModuleDockingNode port in part.Modules.GetModules<ModuleDockingNode>()) if (port.nodeTransform != null) { tip = port.nodeTransform; break; }
-			foreach (FreeIvaHatch hatch in internalModel.GetComponentsInChildren<FreeIvaHatch>(true)) if (!string.IsNullOrEmpty(hatch.dockingPortNodeName)) end = hatch;
+			foreach (FreeIvaHatch hatch in internalModel.GetComponentsInChildren<FreeIvaHatch>(true)) if (!string.IsNullOrEmpty(hatch.dockingPortNodeName)) end = hatch; else start = hatch;
 			if (tip == null || end == null)
 			{
 				isBroken = true;
@@ -55,18 +59,21 @@ namespace FreeBuildIVA
 			Vector3 at = Quaternion.Inverse(turn) * part.transform.InverseTransformPoint(tip.position);
 			Vector3 way = (Quaternion.Inverse(turn) * part.transform.InverseTransformDirection(tip.forward)).normalized;
 			bool hasMoved = skin == null || (at - drawnAt).sqrMagnitude > 1e-6f || Vector3.Dot(way, drawnWay) < 0.999998f;
-			if (!hasMoved && drawnTo == end.ConnectedHatch) return;
+			bool isNewCabin = start != null && start.ConnectedHatch != collarOf;
+			if (!hasMoved && !isNewCabin && drawnTo == end.ConnectedHatch) return;
 			try
 			{
 				if (hasMoved) Draw(at, way);
 				drawnAt = at;
 				drawnWay = way;
 				drawnTo = end.ConnectedHatch;
+				if (isNewCabin) { collarOf = start.ConnectedHatch; DrawCollar(); }
 				// the short tunnel between the two hatches has to reach the other port again
 				if (fitTube != null)
 				{
 					fitTube.Invoke(end, null);
 					if (drawnTo != null) fitTube.Invoke(drawnTo, null);
+					if (isNewCabin && collarOf != null) fitTube.Invoke(collarOf, null);
 				}
 			}
 			catch (Exception error)
@@ -80,6 +87,7 @@ namespace FreeBuildIVA
 		{
 			if (skin != null) Destroy(skin);
 			if (solid != null) Destroy(solid);
+			if (collar != null) Destroy(collar);
 		}
 
 		// ---- the way it goes ----
@@ -158,12 +166,106 @@ namespace FreeBuildIVA
 			return rings;
 		}
 
+		// ---- the wall around the start of it ----
+
+		// The cabin's doorway can be a lot bigger than the tunnel, and then you could look outside past it, or fall out. So there's a
+		// wall around the tunnel, in the shape of the cabin's own hull: it covers any doorway and never sticks out anywhere.
+		void DrawCollar()
+		{
+			if (collar == null)
+			{
+				collar = new Mesh { name = "flexible tunnel collar" };
+				GameObject body = new GameObject("FreeBuildIVA flexible tunnel collar") { layer = Visible };
+				body.transform.SetParent(internalModel.transform, false);
+				body.AddComponent<MeshFilter>().sharedMesh = collar;
+				MeshRenderer renderer = body.AddComponent<MeshRenderer>();
+				renderer.sharedMaterial = material;
+				renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided;
+				GameObject hard = new GameObject("FreeBuildIVA flexible tunnel collar walls") { layer = Kerbals };
+				hard.transform.SetParent(internalModel.transform, false);
+				rim = hard.AddComponent<MeshCollider>();
+			}
+			collar.Clear();
+			rim.sharedMesh = null;
+			if (collarOf == null || collarOf.part == null) return;
+
+			Vector3 at = Base, way = Quaternion.Inverse(turn) * Vector3.up;
+			Matrix4x4 toJoint;
+			float[] reach = null;
+			if (OuterCaps.JointOf(collarOf, out toJoint)) reach = OuterCaps.Outline(OuterCaps.MeshesOf(collarOf.part), toJoint, 1);
+			Matrix4x4 toHere = Matrix4x4.Rotate(Quaternion.Inverse(turn)) * part.transform.worldToLocalMatrix * toJoint.inverse;
+			// Most hatches have a short tunnel of their own that reaches up to here. For the others it goes back to where the hatch is, so
+			// there's no gap to look through sideways. Not all the way, or its edge would stick out of the cabin's end wall.
+			float back = collarOf.tubeTransform != null ? 0 : Mathf.Clamp(Vector3.Dot(at - internalModel.transform.InverseTransformPoint(collarOf.transform.position), way) - 0.03f, 0, 0.6f);
+
+			float widest = WidestOf(collarOf, at, way);
+			const int count = OuterCaps.Directions;
+			List<Vector3> points = new List<Vector3>(), normals = new List<Vector3>();
+			List<Vector2> uv = new List<Vector2>();
+			List<int> triangles = new List<int>();
+			Vector3 right = Vector3.Cross(way, Vector3.up).normalized, up = Vector3.Cross(way, right);
+			for (int k = 0; k <= count; ++k)
+			{
+				float angle = 2 * Mathf.PI * k / count, far = Mathf.Max(radius + 0.03f, Mathf.Min(widest, reach == null ? widest : reach[k % count] * 0.97f));
+				Vector3 aside = new Vector3(Mathf.Cos(angle), Mathf.Sin(angle));
+				aside = reach == null ? right * aside.x + up * aside.y : toHere.MultiplyVector(aside);
+				aside = (aside - way * Vector3.Dot(aside, way)).normalized;
+				Vector3 near = at + aside * baseOpening - way * 0.003f, rimAt = at + aside * far - way * 0.003f;
+				float u = 0.015f + 0.1f * Mathf.PingPong(k / 6f, 1);
+				foreach (Vector3 point in new[] { near, rimAt, rimAt, rimAt - way * back }) points.Add(point);
+				foreach (Vector3 normal in new[] { -way, -way, -aside, -aside }) normals.Add(normal);
+				foreach (float v in new[] { 0.42f, 0.58f, 0.42f, 0.58f }) uv.Add(new Vector2(u, v));
+			}
+			for (int k = 0; k < count; ++k)
+			{
+				int a = 4 * k, b = a + 4;
+				Face(points, normals, triangles, a, a + 1, b, b + 1);
+				if (back > 0) Face(points, normals, triangles, a + 2, a + 3, b + 2, b + 3);
+			}
+			collar.SetVertices(points);
+			collar.SetNormals(normals);
+			collar.SetUVs(0, uv);
+			collar.SetTriangles(triangles, 0);
+			collar.RecalculateBounds();
+			rim.sharedMesh = collar;
+		}
+
+		// How far the frame of a hatch reaches from the middle of the tunnel. It doesn't have to be any wider than that, and on the side
+		// of a round cabin it would stick out into the open.
+		float WidestOf(FreeIvaHatch hatch, Vector3 at, Vector3 way)
+		{
+			const float unknown = 0.85f;
+			if (!hatch.internalProp.hasModel) return unknown;
+			Transform door = Doorway.DoorOf(hatch);
+			float most = 0;
+			foreach (MeshFilter filter in hatch.internalProp.GetComponentsInChildren<MeshFilter>(true))
+			{
+				if (filter.sharedMesh == null || (door != null && filter.transform.IsChildOf(door)) || (hatch.tubeTransform != null && filter.transform.IsChildOf(hatch.tubeTransform))) continue;
+				Bounds box = filter.sharedMesh.bounds;
+				for (int i = 0; i < 8; ++i)
+				{
+					Vector3 corner = box.center + Vector3.Scale(box.extents, new Vector3((i & 1) * 2 - 1, (i & 2) - 1, (i & 4) / 2 - 1));
+					Vector3 from = internalModel.transform.InverseTransformPoint(filter.transform.TransformPoint(corner)) - at;
+					most = Mathf.Max(most, (from - way * Vector3.Dot(from, way)).magnitude);
+				}
+			}
+			return most < 0.2f || most > 1.5f ? unknown : most + 0.04f;
+		}
+
+		// Two triangles, turned to the side their normals are on
+		static void Face(List<Vector3> points, List<Vector3> normals, List<int> triangles, int a, int b, int c, int d)
+		{
+			bool isRight = Vector3.Dot(Vector3.Cross(points[b] - points[a], points[c] - points[a]), normals[a]) > 0;
+			triangles.AddRange(isRight ? new[] { a, b, c, c, b, d } : new[] { a, c, b, c, d, b });
+		}
+
+		Vector3 Base { get { AttachNode bottom = part.FindAttachNode("bottom"); return Quaternion.Inverse(turn) * (bottom != null ? bottom.position : Vector3.zero); } }
+
 		// ---- drawing it ----
 
 		void Draw(Vector3 tipAt, Vector3 tipWay)
 		{
-			AttachNode bottom = part.FindAttachNode("bottom");
-			Vector3 from = Quaternion.Inverse(turn) * (bottom != null ? bottom.position : Vector3.zero), way = Quaternion.Inverse(turn) * Vector3.up;
+			Vector3 from = Base, way = Quaternion.Inverse(turn) * Vector3.up;
 			Vector3 to = tipAt - tipWay * inset;
 			List<Arc> path = Path(from, way, to, tipWay);
 			if (skin == null) Make(path);
@@ -171,6 +273,7 @@ namespace FreeBuildIVA
 			// the hatch at the end goes along. Its own tunnel leaves it downwards.
 			Transform hatch = end.internalProp.transform;
 			hatch.localPosition = to;
+			if (start != null) start.internalProp.transform.localPosition = from;
 			hatch.localRotation = Quaternion.FromToRotation(Vector3.back, tipWay) * Quaternion.Euler(90, 0, 0);
 
 			List<Ring> rings = Rings(path, folds * RingsPerFold), plain = Rings(path, Mathf.Max(12, folds));
@@ -209,14 +312,14 @@ namespace FreeBuildIVA
 			look.AddComponent<MeshFilter>().sharedMesh = skin;
 			MeshRenderer renderer = look.AddComponent<MeshRenderer>();
 			Texture2D picture = GameDatabase.Instance.GetTexture(texture, false), shine = GameDatabase.Instance.GetTexture(glow, false);
-			Material material = new Material(Shader.Find(shine != null ? "KSP/Emissive/Diffuse" : "KSP/Diffuse")) { mainTexture = picture };
+			material = new Material(Shader.Find(shine != null ? "KSP/Emissive/Diffuse" : "KSP/Diffuse")) { mainTexture = picture };
 			if (shine != null)
 			{
 				material.SetTexture("_Emissive", shine);
 				material.SetColor("_EmissiveColor", Color.white);
 			}
 			renderer.sharedMaterial = material;
-			renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+			renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.TwoSided; // or the sun shines in
 
 			GameObject walls = new GameObject("FreeBuildIVA flexible tunnel walls") { layer = Kerbals };
 			walls.transform.SetParent(internalModel.transform, false);
