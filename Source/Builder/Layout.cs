@@ -96,6 +96,7 @@ namespace FreeBuildIVA.Builder
 				{
 					entry.AddValue("device", change.Device.Id);
 					if (!change.Device.IsBuilt) entry.AddValue("built", change.Device.Done.ToString("0.########", CultureInfo.InvariantCulture));
+					if (change.Device.Free > 0) entry.AddValue("free", change.Device.Free.ToString("0.########", CultureInfo.InvariantCulture));
 				}
 				if (change.Sit != null) SaveSit(change.Sit, entry.AddNode("SIT"));
 			}
@@ -134,8 +135,9 @@ namespace FreeBuildIVA.Builder
 				{
 					change.Device = Device.For(change.Item, true);
 					if (!string.IsNullOrEmpty(entry.GetValue("device"))) change.Device.Id = entry.GetValue("device");
-					double built;
+					double built, free;
 					if (double.TryParse(entry.GetValue("built"), NumberStyles.Float, CultureInfo.InvariantCulture, out built)) change.Device.Done = Mathf.Clamp01((float)built) >= 1 ? 0.999999 : System.Math.Max(0, built);
+					if (double.TryParse(entry.GetValue("free"), NumberStyles.Float, CultureInfo.InvariantCulture, out free)) change.Device.Free = System.Math.Max(0, System.Math.Min(1, free));
 				}
 				layout.Changes.Add(change);
 			}

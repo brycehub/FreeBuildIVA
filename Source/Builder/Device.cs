@@ -13,12 +13,14 @@ namespace FreeBuildIVA.Builder
 		public string Id; // the real part knows it too
 		public string PartName;
 		public double Done = 1; // how much of it is built. In the hangar that's always all of it.
+		public double Free; // how much of it came for free (see Cheats), so that taking it apart doesn't give anything back for that
 		public Part Real;
 
 		public bool IsBuilt { get { return Done >= 1; } }
+		public double Paid { get { return Math.Max(0, Done - Free); } }
 		public AvailablePart Info { get { return PartLoader.getPartInfoByName(PartName); } }
 
-		public Device Copy() { return new Device { Id = Id, PartName = PartName, Done = Done }; }
+		public Device Copy() { return new Device { Id = Id, PartName = PartName, Done = Done, Free = Free }; }
 
 		public static bool Is(string source) { return source != null && source.StartsWith(Prefix, StringComparison.Ordinal); }
 

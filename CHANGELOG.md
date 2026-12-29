@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.12.0
+
+- Two buttons for testing while you build in flight, like in FreeBuildEVA. Instabuild: everything is free and finished at once, also what was still being built, and without an engineer. Bankroll: materials are free, building still takes time. What you get for free comes with full tanks, and gives nothing back when you take it out.
+- A switch to take both buttons away, for each save: Difficulty Options, FreeBuild tab. They stop working too then.
+
 ## 0.11.0
 
 - New equipment for Extraplanetary Launchpads: the Workshop Desk, a workbench with a lathe, a vise and a board full of tools. One kerbal of the same cabin works at it, and your launch pads and docks build faster. It also makes what they build from: RocketParts out of Metal, or MaterialKits and SpecializedParts with MKS. Three of them do the work of a whole Planetary Base workshop.

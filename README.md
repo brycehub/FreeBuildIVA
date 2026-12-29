@@ -72,6 +72,8 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 
 **Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu; the mouse is free until you close it. Anywhere else a right click grabs the mouse to look around, and the next one frees it. Tab does that too, whatever you point at. Get in and out of a freezer with Y, like a seat. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
 
+**For testing**, two buttons on the right while you build in flight: Instabuild makes everything free and finishes it at once, Bankroll only makes the materials free. Don't want to be tempted? Take them away in the game's Difficulty Options, FreeBuild tab. That's for each save.
+
 **Gardens, fish tanks, labs and workshops** come in two kinds. Some stand on the floor. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
 
 **Workshop desks** are for Extraplanetary Launchpads. One kerbal of the cabin works at each desk, and all launch pads and docks of the ship or base build faster, like with a big workshop. Engineers are the best at it. Who's at work is in the desk's menu. There you also start making what the pads build from: RocketParts out of Metal. With MKS that's MaterialKits (out of Metals, Chemicals and Polymers) and SpecializedParts (out of Silicon and RefinedExotics).

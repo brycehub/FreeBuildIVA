@@ -177,8 +177,10 @@ namespace FreeBuildIVA.Builder
 			}
 			double now = Planetarium.GetUniversalTime(), passed = lastWork > 0 && lastWork < now ? now - lastWork : 0;
 			lastWork = now;
-			Waiting = Building.Problem(vessel);
-			if (Waiting == null && passed > 0)
+			bool isInstant = Cheats.IsInstant;
+			Waiting = isInstant ? null : Building.Problem(vessel);
+			if (isInstant) foreach (Change site in Sites.ToArray()) Work(site, double.MaxValue);
+			else if (Waiting == null && passed > 0)
 			{
 				int all = 0;
 				foreach (Part other in vessel.parts)
@@ -200,14 +202,16 @@ namespace FreeBuildIVA.Builder
 			if (info == null) return;
 			double most = vessel.packed ? 0.9999 : 1; // the last bit waits until the ship moves normally again
 			double share = System.Math.Min(hours / System.Math.Max(1e-6, Building.HoursFor(info)), most - device.Done);
-			foreach (Building.Material material in Building.Recipe)
+			bool isFree = Cheats.IsInstant || Cheats.IsPaidFor;
+			if (!isFree) foreach (Building.Material material in Building.Recipe)
 			{
 				double needed = Building.Needed(info, material), aboard = Building.Aboard(part, material.Resource);
 				if (aboard < needed * 1e-6 && device.Done < most) Waiting = "It needs more " + material.Resource.displayName;
 				share = System.Math.Min(share, aboard / needed);
 			}
 			if (share <= 0) return;
-			foreach (Building.Material material in Building.Recipe) part.RequestResource(material.Resource.id, Building.Needed(info, material) * share, ResourceFlowMode.ALL_VESSEL);
+			if (isFree) device.Free += share;
+			else foreach (Building.Material material in Building.Recipe) part.RequestResource(material.Resource.id, Building.Needed(info, material) * share, ResourceFlowMode.ALL_VESSEL);
 			device.Done += share;
 			if (device.Done < 0.9999999) return;
 			device.Done = 0.9999999;

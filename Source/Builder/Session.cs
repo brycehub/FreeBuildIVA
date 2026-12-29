@@ -709,7 +709,7 @@ namespace FreeBuildIVA.Builder
 		public void Take(Entry entry)
 		{
 			if (hand != null || entry == null) return;
-			if (entry.IsDevice && !stage.IsHangar)
+			if (entry.IsDevice && !stage.IsHangar && !Cheats.IsInstant)
 			{
 				string problem = Building.Problem(stage.Vessel);
 				if (problem != null) { panel.Say(problem); return; }
@@ -1690,8 +1690,10 @@ namespace FreeBuildIVA.Builder
 			if (info == takesFor && Time.unscaledTime < takesAgain) return takes;
 			takesFor = info;
 			takesAgain = Time.unscaledTime + 0.5f;
+			if (Cheats.IsInstant) return takes = "Free, and there at once (Instabuild)";
 			takes = done > 0 ? Ui.Bright((done * 100).ToString("0") + "% built") + "\n" : "";
-			foreach (Building.Material material in Building.Recipe)
+			if (Cheats.IsPaidFor) takes += "Materials are free (Bankroll)\n";
+			else foreach (Building.Material material in Building.Recipe)
 			{
 				double needed = Building.Needed(info, material) * (1 - done), aboard = Building.Aboard(stage.Vessel.rootPart, material.Resource);
 				string line = DeviceParts.Amount(needed) + " " + material.Resource.displayName + "  " + (aboard < needed ? Ui.Warn(DeviceParts.Amount(aboard) + " aboard") : Ui.Faint(DeviceParts.Amount(aboard) + " aboard"));
@@ -1700,6 +1702,24 @@ namespace FreeBuildIVA.Builder
 			double productivity = Building.Productivity(stage.Vessel);
 			takes += "Productivity " + productivity.ToString("0.##") + (productivity <= 0 ? "" : ", " + HowLong(Building.HoursFor(info) * (1 - done) / productivity));
 			return takes;
+		}
+
+		// ---- for trying things out in flight ----
+
+		public bool CanCheat { get { return !stage.IsHangar && Cheats.AreAllowed; } }
+
+		public void ToggleInstant()
+		{
+			Cheats.IsInstant = !Cheats.IsInstant; // what's still being built is finished by ModuleInteriorLayout, a moment later
+			takesAgain = 0;
+			panel.Say(Cheats.IsInstant ? "Instabuild on: everything is free and finished at once" : "Instabuild off: building takes materials and time again");
+		}
+
+		public void ToggleBankroll()
+		{
+			Cheats.IsPaidFor = !Cheats.IsPaidFor;
+			takesAgain = 0;
+			panel.Say(Cheats.IsPaidFor ? "Bankroll on: materials are free, building still takes time" : "Bankroll off: building takes materials again");
 		}
 
 		static string HowLong(double hours)
@@ -1716,6 +1736,7 @@ namespace FreeBuildIVA.Builder
 			if (info == null) return "";
 			string holds = DeviceParts.Summary(info), price = "";
 			if (stage.IsHangar) price = Ui.Funds(info.cost);
+			else if (Cheats.IsInstant || Cheats.IsPaidFor) price = "Free";
 			else foreach (Building.Material material in Building.Recipe) price += (price == "" ? "" : ", ") + DeviceParts.Amount(Building.Needed(info, material)) + " " + material.Resource.displayName;
 			return price + (holds == "" ? "" : "   " + holds);
 		}

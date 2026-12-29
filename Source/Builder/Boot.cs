@@ -28,6 +28,7 @@ namespace FreeBuildIVA.Builder
 
 		// (the game only takes methods of an object here, not static ones)
 		void OnPartsKnown() { DeviceParts.Prepare(); }
+		void OnOptionsClosed() { Cheats.Forget(); }
 
 		void OnSceneReady(GameScenes scene)
 		{
@@ -40,6 +41,7 @@ namespace FreeBuildIVA.Builder
 			DontDestroyOnLoad(gameObject);
 			GameEvents.onLevelWasLoadedGUIReady.Add(OnSceneReady);
 			GameEvents.OnPartLoaderLoaded.Add(OnPartsKnown);
+			GameEvents.OnGameSettingsApplied.Add(OnOptionsClosed);
 			LeftOver.Check(this);
 			try
 			{

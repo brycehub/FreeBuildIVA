@@ -8,9 +8,11 @@ namespace FreeBuildIVA.Builder
 	// Everything on screen while editing: the parts list on the left, tools on top, help at the bottom
 	public class Panel
 	{
-		const float Side = 46, Width = Side + 8 + 268 + 6 + 14 + 6, FootHigh = 68, BarHigh = 18, HangHigh = 36, WaysAt = HangHigh + 48, CellSize = 86, CellHigh = 108, Gap = 5, RowHigh = CellHigh + Gap;
+		const float Side = 46, Width = Side + 8 + 268 + 6 + 14 + 6, FootHigh = 68, BarHigh = 18, HangHigh = 36, SeatsEnd = HangHigh + 48, CellSize = 86, CellHigh = 108, Gap = 5, RowHigh = CellHigh + Gap;
 		const float HeadHigh = 112;
 		const int Across = 3;
+		readonly float waysAt = SeatsEnd; // the doorways go below the buttons for testing, if those are there
+		readonly Press instant, bankroll;
 
 		class Slot
 		{
@@ -264,9 +266,19 @@ namespace FreeBuildIVA.Builder
 			SetShape(false, true);
 			card.gameObject.SetActive(false);
 
+			// ---- for trying things out ----
+			if (session.CanCheat)
+			{
+				RectTransform testBox = Ui.Box(root.transform, "testing", Look.Window).rectTransform;
+				testBox.Hang(Vector2.one, -10, -waysAt, 262, 40);
+				waysAt += 46;
+				instant = TestButton(testBox, "Instabuild", 6, session.ToggleInstant, "For testing: everything is free and finished at once");
+				bankroll = TestButton(testBox, "Bankroll", 133, session.ToggleBankroll, "For testing: materials are free, building still takes time");
+			}
+
 			// ---- doorways ----
 			waysBox = Ui.Box(root.transform, "doorways", Look.Window).rectTransform;
-			waysBox.Hang(Vector2.one, -10, -WaysAt, 262, 100);
+			waysBox.Hang(Vector2.one, -10, -waysAt, 262, 100);
 			waysTitle = Ui.Label(waysBox, "DOORWAYS", 15, Ui.Accent);
 			waysTitle.rectTransform.Hang(new Vector2(0, 1), 12, -8, 240, 24);
 			waysBox.gameObject.SetActive(false);
@@ -299,6 +311,16 @@ namespace FreeBuildIVA.Builder
 			bubbleText.rectTransform.Fill(8, 0, 8, 0);
 			bubble.gameObject.SetActive(false);
 			Choose(category);
+		}
+
+		Press TestButton(RectTransform box, string text, float x, System.Action action, string tip)
+		{
+			Press button = Ui.Button(box, text, 14, action);
+			((RectTransform)button.transform).Hang(new Vector2(0, 0.5f), x, 0, 123, 28);
+			button.Tip = tip;
+			button.Enter = () => ShowTip(button);
+			button.Exit = HideTip;
+			return button;
 		}
 
 		const float Square = 32, Round = 48, Past = 8; // how big the icons are, in the bar and below the list
@@ -586,6 +608,7 @@ namespace FreeBuildIVA.Builder
 			mirror.IsLit = session.Mirror;
 			lamp.IsLit = session.HasLamp;
 			gravity.IsLit = session.HasGravity;
+			if (instant != null) { instant.IsLit = Cheats.IsInstant; bankroll.IsLit = Cheats.IsPaidFor; }
 			undo.IsOff = !session.CanUndo;
 			redo.IsOff = !session.CanRedo;
 			if (shield.gameObject.activeSelf != session.IsHolding) shield.gameObject.SetActive(session.IsHolding);
@@ -620,7 +643,7 @@ namespace FreeBuildIVA.Builder
 		public void SetWays(Room here, List<Way> ways, List<Room.HatchInfo> exits)
 		{
 			// more than fit on the screen: the wheel goes through them
-			int total = ways.Count + exits.Count, fit = Mathf.Max(2, Mathf.FloorToInt((((RectTransform)root.transform).rect.height - WaysAt - 40 - 114) / 72));
+			int total = ways.Count + exits.Count, fit = Mathf.Max(2, Mathf.FloorToInt((((RectTransform)root.transform).rect.height - waysAt - 40 - 114) / 72));
 			if (here != waysOf) { waysOf = here; firstWay = 0; }
 			if (waysBox.gameObject.activeSelf && total > fit && Has(waysBox, Input.mousePosition) && Input.mouseScrollDelta.y != 0) firstWay -= (int)Mathf.Sign(Input.mouseScrollDelta.y);
 			firstWay = Mathf.Clamp(firstWay, 0, Mathf.Max(0, total - fit));
@@ -636,9 +659,9 @@ namespace FreeBuildIVA.Builder
 			}
 			int count = ways.Count + exits.Count;
 			// the box for what's in hand goes below this one, or takes its place if they don't both fit
-			float high = ((RectTransform)root.transform).rect.height, below = WaysAt + 40 + count * 64 + 8 + 34 * ways.FindAll(way => way.State == Way.Closed).Count, own = card.sizeDelta.y;
+			float high = ((RectTransform)root.transform).rect.height, below = waysAt + 40 + count * 64 + 8 + 34 * ways.FindAll(way => way.State == Way.Closed).Count, own = card.sizeDelta.y;
 			bool isShown = count > 0 && !(card.gameObject.activeSelf && below + own > high - 110);
-			float top = isShown ? below : WaysAt;
+			float top = isShown ? below : waysAt;
 			card.anchoredPosition = new Vector2(-10, Mathf.Min(0, high / 2 - top - own / 2));
 			if (waysBox.gameObject.activeSelf != isShown) waysBox.gameObject.SetActive(isShown);
 			if (!isShown) return;

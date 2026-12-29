@@ -159,7 +159,7 @@ namespace FreeBuildIVA.Builder
 				if (present.ContainsKey(device)) continue;
 				Part cabin = device.Real != null ? device.Real.parent : rooms.Count > 0 ? rooms[0].Part : null;
 				if (cabin == null) continue;
-				double part = device.Done;
+				double part = device.Paid;
 				if (device.Real != null) TakeOut(device.Real);
 				if (part > 0 && device.Info != null) GiveBack(cabin, device.Info, part);
 			}
@@ -207,7 +207,7 @@ namespace FreeBuildIVA.Builder
 			foreach (Building.Material material in Building.Recipe) cabin.RequestResource(material.Resource.id, -Building.Needed(info, material) * share, ResourceFlowMode.ALL_VESSEL);
 		}
 
-		// A device that's just been finished. It comes empty.
+		// A device that's just been finished. It comes empty, unless everything's free: then it's like a new one from the hangar.
 		public static Part Finish(Device device, Change change, ModuleInteriorLayout module)
 		{
 			AvailablePart info = device.Info;
@@ -220,7 +220,7 @@ namespace FreeBuildIVA.Builder
 			ProtoPartSnapshot fresh;
 			try { fresh = new ProtoPartSnapshot(model, null, true); }
 			finally { model.gameObject.SetActive(false); Object.Destroy(model.gameObject); }
-			foreach (ProtoPartResourceSnapshot resource in fresh.resources) resource.amount = 0;
+			if (!Cheats.IsInstant && !Cheats.IsPaidFor) foreach (ProtoPartResourceSnapshot resource in fresh.resources) resource.amount = 0;
 
 			// the cabin's own space is turned and moved from its part's, see InternalModel.Initialize
 			Vector3 position;
