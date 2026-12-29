@@ -12,7 +12,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("FreeBuildIVA")]
 [assembly: AssemblyVersion(FreeBuildIVA.OpenDoorways.Version + ".0")]
-[assembly: KSPAssembly("FreeBuildIVA", 0, 13, 2)]
+[assembly: KSPAssembly("FreeBuildIVA", 0, 13, 3)]
 [assembly: KSPAssemblyDependency("FreeIva", 0, 2, 0)]
 
 namespace FreeBuildIVA
@@ -20,7 +20,7 @@ namespace FreeBuildIVA
 	[KSPAddon(KSPAddon.Startup.Flight, false)]
 	public class OpenDoorways : MonoBehaviour
 	{
-		public const string Version = "0.13.2";
+		public const string Version = "0.13.3";
 		const int FramesBetweenScans = 5;
 		const int ScansBeforeReport = 40; // gives FreeIva time to finish connecting hatches
 
@@ -132,7 +132,12 @@ namespace FreeBuildIVA
 				foreach (FreeIvaHatch hatch in HatchesIn(part))
 				{
 					if (settings.HasDoorToKeep(hatch)) Doorway.ProtectDoor(hatch);
-					if (doorways.ContainsKey(hatch) || !ShouldBeOpen(hatch)) continue;
+					if (doorways.ContainsKey(hatch)) continue;
+					if (!ShouldBeOpen(hatch))
+					{
+						if (hatch.ConnectedHatch != null) DoorBack.Give(hatch); // it can be seen from the other side
+						continue;
+					}
 
 					Doorway doorway = new Doorway(hatch);
 					doorways.Add(hatch, doorway);
@@ -342,6 +347,7 @@ namespace FreeBuildIVA
 					opened[hatch].ShowPieces();
 					opened.Remove(hatch);
 				}
+				if (!isGone) DoorBack.Give(hatch);
 				if (choice >= Choices.NoWall && !noWall.Contains(hatch)) noWall.Add(hatch);
 				else if (choice < Choices.NoWall) noWall.Remove(hatch);
 			}

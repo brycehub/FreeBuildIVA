@@ -340,7 +340,7 @@ namespace FreeBuildIVA
 			lamp = light.AddComponent<Light>();
 			lamp.type = LightType.Point;
 			lamp.color = new Color(1, 0.95f, 0.87f);
-			lamp.intensity = 0.55f;
+			lamp.intensity = 0.8f;
 			lamp.cullingMask = 1 << Visible | 1 << Kerbals;
 
 			MakeGrips();

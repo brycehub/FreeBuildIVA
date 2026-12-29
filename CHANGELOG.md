@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.13.3
+
+- Doors that only have a front, like those of MMSEV and Planetary Base, have a back now. From the other side you looked right through them.
+
 ## 0.13.2
 
 - The builder knows the flexible ports: their doorway has the port's name with Door and No door, instead of "Outside".
