@@ -41,3 +41,9 @@ convert -size 512x512 xc:"#1b4f93" -fill none -stroke "#3a6cae" -strokewidth 1 "
 	-strokewidth 2 -stroke "#dcecff" -draw "rectangle 326,402 497,497" -draw "line 326,434 497,434" -draw "line 326,466 497,466" -draw "line 412,434 412,497" -strokewidth 5 -draw "line 340,418 450,418" -strokewidth 3 -draw "line 338,450 396,450" -draw "line 338,482 380,482" -draw "line 424,450 480,450" -draw "line 424,482 462,482" print.png
 convert -size 1024x1024 xc:black steel.png -geometry +0+0 -composite red.png -geometry +256+0 -composite peg.png -geometry +512+0 -composite wood.png -geometry +768+0 -composite metal.png -geometry +0+256 -composite white.png -geometry +256+256 -composite pipe.png -geometry +512+256 -composite rail.png -geometry +768+256 -composite \
 	rubber.png -geometry +0+512 -composite hazard.png -geometry +256+512 -composite print.png -geometry +512+512 -composite panel.png -geometry +0+768 -composite lamp.png -geometry +256+768 -composite png24:"$out/fbi-shop.png"; rm -rf "$T"
+# the flexible tunnel: once around it from left to right, one fold from top to bottom. Soft grey cloth, darker down in the folds, with two orange straps and two strips of light
+convert -size 1024x128 -seed 51 xc:gray50 +noise Random -colorspace Gray -blur 0x0.9 -auto-level +level-colors "#a5a7a3,#bcbdb8" cloth.png
+convert -size 1024x64 gradient:"#ffffff"-"#5c5f60" half.png; convert half.png -flip up.png; convert up.png half.png -append fold.png
+a=(); for x in 0 128 256 384 512 640 768 896; do a+=(-fill "#8d908d" -draw "rectangle $x,0 $((x+1)),127"); done
+convert cloth.png "${a[@]}" -fill "#d9822b" -draw "rectangle 186,0 198,127 rectangle 698,0 710,127" -fill "#e8e6dc" -draw "rectangle 443,0 451,127 rectangle 955,0 963,127" fold.png -compose Multiply -composite png24:"$out/fbi-tube.png"
+convert -size 1024x128 xc:black -fill "#e9dcbc" -draw "rectangle 443,0 451,127 rectangle 955,0 963,127" fold.png -compose Multiply -composite png24:"$out/fbi-tube-glow.png"

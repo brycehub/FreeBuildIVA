@@ -67,6 +67,7 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 **Doors, walls and exits** stay until you take them out, in the Doorways box on the right:
 - To another cabin: door, no door or no wall. A doorway has one door, and you pick which way it opens.
 - Adapters, decouplers and fuel tanks between two cabins work too. FreeIva starts most fuel tanks as Blocked: right-click them in the hangar and set FreeIva to Passable first.
+- The flexible ports of [Flexible Docking](https://github.com/DMagic1/KSP_Flexible_Docking) have a tunnel inside that bends along with them.
 - To the outside: exit or no exit. The hatch goes and the wall closes up.
 
 **The parts list fills itself** from whatever mods you have: props, the furniture of every cabin, small ship parts and all flags.

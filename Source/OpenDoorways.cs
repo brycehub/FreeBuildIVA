@@ -12,7 +12,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("FreeBuildIVA")]
 [assembly: AssemblyVersion(FreeBuildIVA.OpenDoorways.Version + ".0")]
-[assembly: KSPAssembly("FreeBuildIVA", 0, 12, 1)]
+[assembly: KSPAssembly("FreeBuildIVA", 0, 13, 0)]
 [assembly: KSPAssemblyDependency("FreeIva", 0, 2, 0)]
 
 namespace FreeBuildIVA
@@ -20,7 +20,7 @@ namespace FreeBuildIVA
 	[KSPAddon(KSPAddon.Startup.Flight, false)]
 	public class OpenDoorways : MonoBehaviour
 	{
-		public const string Version = "0.12.1";
+		public const string Version = "0.13.0";
 		const int FramesBetweenScans = 5;
 		const int ScansBeforeReport = 40; // gives FreeIva time to finish connecting hatches
 
@@ -605,6 +605,7 @@ namespace FreeBuildIVA
 		public bool KeepsWall(FreeIvaHatch hatch)
 		{
 			int choice = Choices.For(hatch);
+			if (FlexTunnel.IsIn(hatch)) return true; // it moves
 			return choice != Choices.Undecided ? choice < Choices.NoWall : !RemoveDoors || !RemoveWalls || KeepsWallByRule(hatch);
 		}
 
@@ -622,7 +623,7 @@ namespace FreeBuildIVA
 
 		public bool KeepsWallByRule(FreeIvaHatch hatch)
 		{
-			return KeepsDoorByRule(hatch) || (hatch.part.partInfo != null && keepWallsOnParts.Contains(hatch.part.partInfo.name));
+			return KeepsDoorByRule(hatch) || FlexTunnel.IsIn(hatch) || (hatch.part.partInfo != null && keepWallsOnParts.Contains(hatch.part.partInfo.name));
 		}
 
 		static bool IsAirlock(AvailablePart part)

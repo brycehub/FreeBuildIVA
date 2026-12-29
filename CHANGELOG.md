@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.13.0
+
+- The flexible docking ports of the Flexible Docking mod have an inside: a soft tunnel that bends along with the port, so kerbals can get through once it's docked. All three sizes. They can climb in it too when it stands upright.
+- Not for spacewalks: with nothing docked to it, the hatch at the end stays shut.
+
 ## 0.12.1
 
 - The builder in the hangar sees which cabins are joined by a part that kerbals can only pass through, like the Mk2 to 1.25m adapters, decouplers and fuel tanks set to Passable. Before, it showed a way outside there, so you couldn't pick a door, no door or no wall.
