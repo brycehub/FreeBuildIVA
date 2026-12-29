@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.13.4
+
+- "No exit" where no piece of wall nearby fits, like in the MMSEV rooms: a plate inside the recess now, instead of a sheet that hung in front of the wall and over the handrails.
+- "No wall" between rooms with a raised floor, like most of MMSEV: the floor runs on level from one into the other. There was a dip between them.
+- "No wall" where a tall doorway meets a round room, like the MMSEV command node: a plain doorway with a frame. It had a ragged ceiling and black strips at its sides.
+- No more crack next to the hinges of doors that got a back
+
 ## 0.13.3
 
 - Doors that only have a front, like those of MMSEV and Planetary Base, have a back now. From the other side you looked right through them.

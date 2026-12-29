@@ -23,7 +23,7 @@ namespace FreeBuildIVA
 			if (door == null || door == hatch.transform || door.GetComponent<Marker>() != null) return;
 			door.gameObject.AddComponent<Marker>();
 			MeshFilter[] all = door.GetComponentsInChildren<MeshFilter>(true);
-			if (symmetrical.Contains(hatch.internalProp.propName) && Second(door.GetComponent<MeshFilter>(), all)) return;
+			if (symmetrical.Contains(hatch.internalProp.propName)) Second(door.GetComponent<MeshFilter>(), all); // the rest closes the crack next to its hinges
 			foreach (MeshFilter filter in all)
 			{
 				if (!IsSolid(filter)) continue;
@@ -54,10 +54,10 @@ namespace FreeBuildIVA
 		}
 
 		// A whole second door, back to back with this one
-		static bool Second(MeshFilter panel, MeshFilter[] all)
+		static void Second(MeshFilter panel, MeshFilter[] all)
 		{
 			Vector3 front;
-			if (panel == null || !IsSolid(panel) || !HasOnlyFront(panel.sharedMesh, out front)) return false;
+			if (panel == null || !IsSolid(panel) || !HasOnlyFront(panel.sharedMesh, out front)) return;
 			Bounds box = panel.sharedMesh.bounds;
 			int thin = 0;
 			for (int i = 1; i < 3; ++i) if (Mathf.Abs(front[i]) > Mathf.Abs(front[thin])) thin = i;
@@ -68,7 +68,9 @@ namespace FreeBuildIVA
 			Transform second = new GameObject("FreeBuildIVA second door").transform;
 			second.SetParent(panel.transform, false);
 			second.localRotation = Quaternion.AngleAxis(180, up);
-			second.localPosition = middle - second.localRotation * middle;
+			Vector3 away = Vector3.zero;
+			away[thin] = front[thin] > 0 ? -0.002f : 0.002f;
+			second.localPosition = middle - second.localRotation * middle + away;
 			Vector3 size = panel.transform.lossyScale;
 			foreach (MeshFilter filter in all)
 			{
@@ -79,7 +81,6 @@ namespace FreeBuildIVA
 				Vector3 own = filter.transform.lossyScale;
 				copy.localScale = new Vector3(own.x / size.x, own.y / size.y, own.z / size.z);
 			}
-			return true;
 		}
 
 		static bool HasOnlyFront(Mesh mesh, out Vector3 front)

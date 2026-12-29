@@ -1668,7 +1668,7 @@ namespace FreeBuildIVA
 			Quad(Points, TrianglesFor(FrameLook), first, facing);
 		}
 
-		List<int> TrianglesFor(int look)
+		internal List<int> TrianglesFor(int look)
 		{
 			List<int> triangles;
 			if (!Triangles.TryGetValue(look, out triangles)) Triangles.Add(look, triangles = new List<int>());
@@ -1876,7 +1876,7 @@ namespace FreeBuildIVA
 			Quad(lining.Points, triangles, first, normal);
 		}
 
-		static void Quad(List<Vector3> points, List<int> triangles, int first, Vector3 facing)
+		internal static void Quad(List<Vector3> points, List<int> triangles, int first, Vector3 facing)
 		{
 			bool forwards = Vector3.Dot(Vector3.Cross(points[first + 1] - points[first], points[first + 2] - points[first]), facing) > 0;
 			int b = first + (forwards ? 1 : 2), c = first + (forwards ? 2 : 1);

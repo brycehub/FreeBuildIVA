@@ -10,7 +10,7 @@ using UnityEngine.Rendering;
 
 namespace FreeBuildIVA
 {
-	class WallRemover
+	partial class WallRemover
 	{
 		const int KerbalLayer = 16; // what kerbals bump into
 		const int InteriorLayer = 20;
@@ -244,6 +244,9 @@ namespace FreeBuildIVA
 
 			if (Debugging) foreach (List<Piece> list in new[] { piecesA, piecesB }) for (int i = 0; i < list.Count; ++i) if (list[i].Filter != null && list[i].IsVisible && list[i].Prop == null) DebugText += "piece " + i * 64 + " " + list[i].Filter.name + " copy " + list[i].CanCopyLook[0] + " " + list[i].Materials[0].shader.name + "\n";
 
+			Vector2 upA = UpAt(joint.A, worldToJoint), upB = UpAt(joint.B, worldToJoint), upright = upA != Vector2.zero ? upA : upB;
+			bool isLevel = upA == Vector2.zero || upB == Vector2.zero || Vector2.Dot(upA, upB) > 0.98f;
+
 			Opening opening = null;
 			Lining[] linings = null;
 			string reason = null;
@@ -282,6 +285,23 @@ namespace FreeBuildIVA
 						foreach (Segment line in found.Rims[side]) DebugText += string.Format("rim {0:0.000},{1:0.000} {2:0.000},{3:0.000} faces {4:0.0},{5:0.0} look {6} near {7}{8}\n", line.X0, line.Y0, line.X1, line.Y1, line.FaceX, line.FaceY, line.Look, view.IsNearHatch(line.X0, line.Y0), view.IsNearHatch((line.X0 + line.X1) / 2, (line.Y0 + line.Y1) / 2));
 					}
 				}
+				sizes += ", plain " + found.Plainness.ToString("0.00");
+				int plainSide = 0;
+				string seen = "";
+				Vector2 sill = Vector2.zero;
+				List<Segment> doorway = a1.IsChamber || b1.IsChamber ? null : PlainDoorway(found, outlineA, outlineB, piecesA, piecesB, upright, out plainSide, out seen, out sill);
+				sizes += seen;
+				if (doorway != null)
+				{
+					Opening framed = plainSide == 0 ? Opening.Find(doorway, outlineB, true, false) : Opening.Find(outlineA, doorway, false, true);
+					if (framed != null && framed.Area > SmallestOpening)
+					{
+						found = framed;
+						if (plainSide == 0) outlineA = doorway; else outlineB = doorway;
+						sizes += ", as a doorway of " + found.Area.ToString("0.0");
+					}
+					else sill = Vector2.zero;
+				}
 				Taper taper = a1.IsChamber || b1.IsChamber ? null : Taper.Find(found, outlineA, outlineB);
 				if (taper != null)
 				{
@@ -307,6 +327,7 @@ namespace FreeBuildIVA
 					CutAll(piecesB, found, b1, outlineB, joint.B.Region);
 					AddBacks(linings[0], a1, piecesA, backsA, found);
 					AddBacks(linings[1], b1, piecesB, backsB, found);
+					if (isLevel) sizes += Bridge(linings, piecesA, piecesB, a1, b1, found, upright);
 					found.ForgetDetails();
 					foreach (Opening shape in taper.Shapes) shape.ForgetDetails();
 					reason = sizes;
@@ -320,6 +341,8 @@ namespace FreeBuildIVA
 				CutAll(piecesB, found, b1, outlineB);
 				AddBacks(linings[0], a1, piecesA, backsA, found);
 				AddBacks(linings[1], b1, piecesB, backsB, found);
+				if (sill != Vector2.zero) AddSill(linings[0], a1, b1, upright, sill);
+				if (isLevel) sizes += Bridge(linings, piecesA, piecesB, a1, b1, found, upright);
 				found.ForgetDetails();
 				reason = sizes;
 				opening = found;

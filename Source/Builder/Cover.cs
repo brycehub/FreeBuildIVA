@@ -267,10 +267,133 @@ namespace FreeBuildIVA.Builder
 			if (best == null)
 			{
 				LastReport += " no match";
-				return Plug(room, hatch, toHatch, sources, middle, size, half);
+				return Plate(room, hatch, toHatch, sources, middle, size, half, 0.3f) ?? Plug(room, hatch, toHatch, sources, middle, size, half) ?? Plate(room, hatch, toHatch, sources, middle, size, half, 9);
 			}
 			LastReport += " score " + best.Score.ToString("0.000") + " start " + bestStart + " shift " + (best.ShiftX * Step).ToString("0.00") + "," + (best.ShiftY * Step).ToString("0.00");
 			return Build(room, hatch, toHatch, best, bestStart, sources);
+		}
+
+		// For a hatch in a wall that isn't like anything nearby, often in a shallow recess: a plate right behind the opening it leaves,
+		// so the wall around it covers its edges. Nothing sticks out into the cabin, and the recess stays what it was.
+		static Hole Plate(Room room, Room.HatchInfo hatch, Matrix4x4 toHatch, List<Source> sources, Vector2 middle, Bounds size, Vector2 half, float deepest)
+		{
+			bool isUpright = Mathf.Abs(Vector3.Dot(hatch.Outward(room), room.Up)) < 0.5f;
+			foreach (float start in new[] { -1.1f, -0.8f, -0.5f, -0.25f })
+			{
+				Map map = new Map(middle, half);
+				foreach (Source source in sources) map.Draw(source, start);
+
+				// what's right next to the hatch, and further away
+				List<float> next = new List<float>(), wall = new List<float>();
+				int all = 0;
+				for (int y = 0; y < map.High; ++y)
+				{
+					for (int x = 0; x < map.Wide; ++x)
+					{
+						Vector2 at = map.At(x, y) - middle;
+						float far = Mathf.Max(Mathf.Abs(at.x) - size.extents.x, Mathf.Abs(at.y) - size.extents.y), depth = map.Depth[y * map.Wide + x];
+						bool isUnderFloor = isUpright && at.y < -size.extents.y && depth >= 0.4f; // looking straight ahead you see nothing of a floor
+						if (far > 0 && far < 0.045f && !isUnderFloor) { ++all; if (depth < 0.4f) next.Add(depth); }
+						if (far > 0.15f && far < 0.3f && depth < 0.4f) wall.Add(depth);
+					}
+				}
+				if (all == 0 || wall.Count < 8) continue;
+				next.Sort();
+				wall.Sort();
+				LastReport += " next " + (next.Count * 100 / all) + "%" + (next.Count == 0 ? "" : " " + next[next.Count / 10].ToString("0.00") + ".." + next[next.Count * 9 / 10].ToString("0.00")) + " wall " + wall[wall.Count / 2].ToString("0.00");
+				if (next.Count < all * 0.8f) continue;
+				float floor = next[next.Count * 9 / 10], usual = wall[wall.Count / 2];
+				if (floor < -Deepest || floor > 0.3f || floor - usual > deepest) continue;
+
+				// as wide as it can be with something in front of its edge everywhere
+				// some walls have a strip in them that lies a bit deeper
+				float deepestEdge = floor;
+				foreach (float margin in new[] { 0.01f, 0.04f, 0.07f })
+				{
+					foreach (Vector2 edge in Rounded((Vector2)size.extents + Vector2.one * margin, 0.1f, 12))
+					{
+						for (float slide = 0; slide <= 1; slide += 0.2f)
+						{
+							float depth = map.DepthAt(middle + edge * (1 - 0.02f * slide));
+							if (depth < floor + 0.08f) deepestEdge = Mathf.Max(deepestEdge, depth);
+						}
+					}
+				}
+				foreach (float depth in next) if (depth < floor + 0.08f) deepestEdge = Mathf.Max(deepestEdge, depth);
+				float front = deepestEdge + 0.004f, more = 0;
+				bool isCovered = false;
+				foreach (float margin in new[] { 0.07f, 0.05f, 0.035f, 0.02f, 0.01f })
+				{
+					int hidden = 0, count = 0;
+					foreach (Vector2 edge in Rounded((Vector2)size.extents + Vector2.one * margin, 0.1f, 12)) { ++count; float depth = map.DepthAt(middle + edge); if (depth < front + 0.002f || (isUpright && edge.y < -size.extents.y && depth >= 0.4f)) ++hidden; }
+					if (hidden < count * 0.9f) continue;
+					more = margin;
+					isCovered = true;
+					break;
+				}
+				if (!isCovered) continue;
+
+				// the paint around it
+				Dictionary<Material, List<Vector2>> spots = new Dictionary<Material, List<Vector2>>();
+				Material paint = null;
+				foreach (Vector2 edge in Rounded((Vector2)size.extents + Vector2.one * 0.05f, 0.1f, 12))
+				{
+					for (float far = 0; far < 0.3f; far += 0.03f)
+					{
+						int i = map.IndexAt(middle + edge + edge.normalized * far);
+						if (i < 0 || map.Paint[i] == null) continue;
+						List<Vector2> own;
+						if (!spots.TryGetValue(map.Paint[i], out own)) spots.Add(map.Paint[i], own = new List<Vector2>());
+						own.Add(map.Uv[i]);
+						if (paint == null || own.Count > spots[paint].Count) paint = map.Paint[i];
+					}
+				}
+				if (paint == null) continue;
+				Vector2 spot = WallPatch.MostOrdinary(paint, spots[paint]), extents = (Vector2)size.extents + Vector2.one * more, low = middle - (Vector2)size.extents + Vector2.one * 0.02f, high = middle + (Vector2)size.extents - Vector2.one * 0.02f;
+
+				// flat along the edge, with a raised part in the middle
+				Pile pile = new Pile();
+				List<Vector2> rim = Rounded(extents, 0.1f, 6), foot = Rounded((Vector2)size.extents - Vector2.one * 0.07f, 0.08f, 6), top = Rounded((Vector2)size.extents - Vector2.one * 0.085f, 0.07f, 6);
+				const float raised = 0.014f;
+				for (int i = 0; i < rim.Count; ++i)
+				{
+					int j = (i + 1) % rim.Count;
+					Vector3 slant = ((Vector3)(top[i] + top[j]).normalized + Vector3.back).normalized;
+					pile.Add(paint, spot, Vector3.back, At(middle, foot[i], front), At(middle, foot[j], front), At(middle, rim[j], front), At(middle, rim[i], front));
+					pile.Add(paint, spot, slant, At(middle, top[i], front - raised), At(middle, top[j], front - raised), At(middle, foot[j], front), At(middle, foot[i], front));
+					pile.Add(paint, spot, Vector3.back, At(middle, Vector2.zero, front - raised), At(middle, top[j], front - raised), At(middle, top[i], front - raised));
+				}
+				Hole hole = new Hole { ToHatch = toHatch };
+				hole.SetBox(new Vector3(low.x, low.y, front - 0.12f), new Vector3(high.x, high.y, front - raised - 0.003f));
+				hole.Patch = pile.MakeObject("InteriorBuilder patch", room, toHatch);
+				hole.Patch.AddComponent<PieceTag>();
+				Block(hole.Patch, new Vector3(middle.x, middle.y, front + 0.05f), new Vector3(extents.x * 2, extents.y * 2, 0.1f));
+				HideInside(room, hatch, hole);
+				hole.SetBox(new Vector3(middle.x - 0.05f, middle.y - 0.05f, front - raised - 0.01f), new Vector3(middle.x + 0.05f, middle.y + 0.05f, front - raised - 0.003f)); // it's behind the wall, so nothing has to go for it
+				LastReport += " plate " + (extents * 2).ToString("0.00") + " at " + front.ToString("0.00");
+				hole.Show(true);
+				return hole;
+			}
+			return null;
+		}
+
+		static Vector3 At(Vector2 middle, Vector2 at, float depth) { return new Vector3(middle.x + at.x, middle.y + at.y, depth); }
+
+		// A box with round corners, anticlockwise from the right
+		static List<Vector2> Rounded(Vector2 extents, float corner, int steps)
+		{
+			corner = Mathf.Min(corner, Mathf.Min(extents.x, extents.y) * 0.9f);
+			List<Vector2> outline = new List<Vector2>();
+			for (int side = 0; side < 4; ++side)
+			{
+				Vector2 middle = new Vector2((side == 0 || side == 3 ? 1 : -1) * (extents.x - corner), (side < 2 ? 1 : -1) * (extents.y - corner));
+				for (int i = 0; i <= steps; ++i)
+				{
+					float angle = (side + i / (float)steps) * Mathf.PI / 2;
+					outline.Add(middle + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * corner);
+				}
+			}
+			return outline;
 		}
 
 		// For a hatch at the end of a shaft with nothing to copy nearby: a plain panel where the shaft meets the wall
