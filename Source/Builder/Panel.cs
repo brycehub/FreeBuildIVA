@@ -639,7 +639,7 @@ namespace FreeBuildIVA.Builder
 		static readonly string[] wayLabels = { "Door", "No door", "No wall" }, sideLabels = { "Opens in", "Opens out" }, sideTips = { "The door swings into this cabin", "The door swings into the cabin next door" };
 		static readonly string[] exitLabels = { "Exit", "No exit" }, exitTips = { "This way outside stays", "Take the hatch out and close the wall" };
 		const string blockedTip = "This part is in the way. Finish here, right-click it in the hangar and set FreeIva to Passable. It holds less fuel then.";
-		static readonly string[] wayTips = { "The wall and the door stay", "Take the door out, keep the wall", "Take the wall out: one big room, or a doorway where the two aren't the same shape" };
+		static readonly string[] wayTips = { "The wall and the door stay", "Take the door out, keep the wall", "Take the whole wall out, so it's one big room" };
 
 		public void SetWays(Room here, List<Way> ways, List<Room.HatchInfo> exits)
 		{

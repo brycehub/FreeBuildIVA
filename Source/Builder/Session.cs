@@ -381,13 +381,7 @@ namespace FreeBuildIVA.Builder
 			way.State = state;
 			ShowWay(way);
 			Commit(step);
-			if (state == Way.Closed) return;
-			Room folded = NeedsDeploying(way.HatchA) ? way.A : NeedsDeploying(way.HatchB) ? way.B : null;
-			if (folded != null) panel.Say("In flight this opens once the " + folded.Name + " is deployed");
 		}
-
-		// FreeIva keeps the hatches of a part that folds out locked until it has: before that the room isn't there
-		static bool NeedsDeploying(Room.HatchInfo hatch) { return hatch != null && hatch.Hatch != null && hatch.Hatch.requireDeploy; }
 
 		// Which cabin the door swings into
 		public void SetDoorIn(Way way, Room room, bool isIn)

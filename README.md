@@ -3,10 +3,10 @@
 Build the inside of your ships in Kerbal Space Program.
 
 - **A VAB for interiors.** Place, move, turn and remove seats, furniture, floors, walls, ladders and flags in any cabin, in the hangar or in flight.
-- **Cabins that join up.** Take out the door or the whole wall between two connected parts, and the floor, walls and ceiling carry straight on into the next one. Rooms that don't have the same shape get a doorway with a frame instead, and decks on top of each other a round hole.
+- **Cabins that join up.** Take out the door or the whole wall between two connected parts, and the floor, walls and ceiling carry straight on into the next one.
 - **Walk through it.** It's built on [FreeIva](https://github.com/FirstPersonKSP/FreeIva), so you can get out of your seat and use everything you built.
 
-![Two Mk3 cabins without the wall between them, and a doorway between two rooms of different shapes](docs/no-wall.jpg)
+![The wall between a Mk2 cockpit and its crew cabin, taken out](docs/no-wall.jpg)
 
 | | |
 |---|---|
@@ -91,8 +91,7 @@ Interiors are saved with the craft and with ships in flight. A cabin holds as ma
 ## Good to know
 
 - Made and tested on KSP 1.12.5 with Making History and Breaking Ground.
-- The whole wall only comes out between rooms of the same shape. Others get a doorway, as big as fits beside what stands in both rooms. Where there's no room for one, the wall stays and the builder says so.
-- Rooms in parts that fold out, like the Planetary Base greenhouse, only open in flight once the part is deployed: FreeIva keeps their hatches locked until then.
+- Joining works best between parts of the same size. Between very different ones the wall stays, or a small lip is left.
 - Centrifuges: tested with the six from [Station Parts Expansion Redux](https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux). Walls between the core and the next cabin come out if the two are about the same size.
 - Found something broken? [Open an issue](../../issues) with a picture and your `KSP.log`.
 

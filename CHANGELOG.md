@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.2
+
+- The openings between rooms are the way they were in 0.13.4 again. "No wall" follows the shape the two rooms share, so a Mk2 cockpit and its cabin run into each other at a slant as before, instead of getting a doorway with a frame.
+- With that, the rest of 0.14.0 and 0.14.1 is out too: the round holes between decks, the ramps, the doorways for the Mk3 and OPT cockpits, and the builder's note about parts that fold out.
+- Nothing changes in saved ships: every doorway keeps the setting it has.
+
 ## 0.14.1
 
 - A round hole between two rooms stays in line with their hatches. It used to move up to a hand's width to one side if it could be bigger there, and then it cut across the ring or the hollow a round hatch sits in, with a broad plain plate over the rest. Between a Hitchhiker and a lab, or two labs, it's now a hole in the middle of where the hatch was: half a metre across instead of nearly one, and a kerbal still fits through.
