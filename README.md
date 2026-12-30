@@ -92,6 +92,7 @@ Interiors are saved with the craft and with ships in flight. A cabin holds as ma
 
 - Made and tested on KSP 1.12.5 with Making History and Breaking Ground.
 - The whole wall only comes out between rooms of the same shape. Others get a doorway, as big as fits beside what stands in both rooms. Where there's no room for one, the wall stays and the builder says so.
+- Rooms in parts that fold out, like the Planetary Base greenhouse, only open in flight once the part is deployed: FreeIva keeps their hatches locked until then.
 - Centrifuges: tested with the six from [Station Parts Expansion Redux](https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux). Walls between the core and the next cabin come out if the two are about the same size.
 - Found something broken? [Open an issue](../../issues) with a picture and your `KSP.log`.
 

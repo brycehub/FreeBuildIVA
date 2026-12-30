@@ -276,6 +276,68 @@ namespace FreeBuildIVA
 			return most;
 		}
 
+		// How far into the cabin the wall comes right around where the hatch was, where the hatch reached beyond a shape.
+		// That's what a panel over the hatch's place lies on. Some hatches sit in a hollow of their own, and a panel level
+		// with the wall around the hollow would hang in the air in front of it. Not a number if there's no wall there.
+		public float HatchEdgeDepth(Opening shape)
+		{
+			List<float> depths = new List<float>();
+			for (int i = 0; i < hatch.Length; ++i)
+			{
+				if (!hasWall[i] || wall[i].Depth < SliceDepth) continue;
+				int x = i % Grid.Size, y = i / Grid.Size;
+				if (shape.DistanceAt(Grid.Center(x), Grid.Center(y)) <= 0) continue;
+				bool isAtEdge = false; // the hatch covered this cell and not the one next to it, or the other way round
+				for (int dy = -1; dy <= 1 && !isAtEdge; ++dy)
+				{
+					for (int dx = -1; dx <= 1 && !isAtEdge; ++dx) isAtEdge = Grid.Inside(x + dx, y + dy) && hatch[(y + dy) * Grid.Size + x + dx] != hatch[i];
+				}
+				if (isAtEdge) depths.Add(wall[i].Depth);
+			}
+			if (depths.Count < 3) return float.NaN;
+			depths.Sort();
+			return depths[depths.Count / 20]; // (the odd cell that comes further in is a handle or a bolt)
+		}
+
+		// The wall's depth near a spot, or not a number if there's no wall within two cells of it. Only a stretch of wall
+		// counts: a rung or a pipe that crosses the place a hatch was in is no wall to stand a frame on.
+		public float WallDepthNear(float x, float y)
+		{
+			int cx = Grid.Index(x), cy = Grid.Index(y);
+			float best = float.MaxValue, depth = float.NaN;
+			for (int dy = -2; dy <= 2; ++dy)
+			{
+				for (int dx = -2; dx <= 2; ++dx)
+				{
+					if (!Grid.Inside(cx + dx, cy + dy)) continue;
+					int i = (cy + dy) * Grid.Size + cx + dx;
+					if (!hasWall[i] || wall[i].Depth < SliceDepth) continue;
+					float ox = Grid.Center(cx + dx) - x, oy = Grid.Center(cy + dy) - y;
+					if (ox * ox + oy * oy >= best || !IsBroad(cx + dx, cy + dy)) continue;
+					best = ox * ox + oy * oy;
+					depth = Math.Min(0, wall[i].Depth + Math.Max(-Grid.Cell, Math.Min(Grid.Cell, -wall[i].SlopeX * ox - wall[i].SlopeY * oy)));
+				}
+			}
+			return depth;
+		}
+
+		// Whether the wall goes on around a cell at about the same depth, over half of what's within two cells of it
+		bool IsBroad(int x, int y)
+		{
+			float depth = wall[y * Grid.Size + x].Depth;
+			int count = 0;
+			for (int dy = -2; dy <= 2; ++dy)
+			{
+				for (int dx = -2; dx <= 2; ++dx)
+				{
+					if (!Grid.Inside(x + dx, y + dy)) continue;
+					int i = (y + dy) * Grid.Size + x + dx;
+					if (hasWall[i] && wall[i].Depth >= SliceDepth && Math.Abs(wall[i].Depth - depth) < 0.05f) ++count;
+				}
+			}
+			return count >= 12;
+		}
+
 		public bool IsNearHatch(float x, float y, int near = 3) // (cells)
 		{
 			int cx = Grid.Index(x), cy = Grid.Index(y);

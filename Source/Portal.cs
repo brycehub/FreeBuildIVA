@@ -415,6 +415,9 @@ namespace FreeBuildIVA
 		static DoorShape FitHole(bool[] clear, Vector2 up, Vector2 right)
 		{
 			const float Smallest = 0.24f, Biggest = 0.55f, Aside = 0.24f;
+			// A hole in line with the two hatches beats any bigger one beside them: round hatches sit in the middle of what the
+			// cabin has around them, a ring, a hollow, the top of a ladder, and a hole off to one side cuts across all that.
+			const float OffAxis = 1.3f;
 			int size = ClearSpace.Size, middle = ClearSpace.Index(0), reach = (int)((Aside + Biggest + DoorMargin) / ClearSpace.Step) + 3, wide = 2 * reach + 1;
 			// how far each cell is from the nearest thing in the way, going from cell to cell straight or at a slant
 			float[] far = new float[wide * wide];
@@ -440,7 +443,7 @@ namespace FreeBuildIVA
 					float x = column * ClearSpace.Step, y = row * ClearSpace.Step, off = (float)Math.Sqrt(x * x + y * y);
 					if (off > Aside) continue;
 					// (that way of measuring comes out up to a twelfth too long)
-					float radius = Math.Min(Biggest, far[(reach + row) * wide + reach + column] * 0.92f - ClearSpace.Step - DoorMargin), score = radius - off * 0.35f;
+					float radius = Math.Min(Biggest, far[(reach + row) * wide + reach + column] * 0.92f - ClearSpace.Step - DoorMargin), score = radius - off * OffAxis;
 					if (radius < Smallest || (hole != null && score <= hole.Score)) continue;
 					hole = new DoorShape { IsRound = true, Radius = radius, Middle = new Vector2(x + ClearSpace.Step / 2, y + ClearSpace.Step / 2), Up = up, Right = right, Score = score };
 				}
@@ -511,14 +514,32 @@ namespace FreeBuildIVA
 		static Segment WallLook(int side, EndView view, List<Piece> pieces, DoorShape door, Opening shape)
 		{
 			float beyond = Math.Max(FrameWide, view.HatchBeyond(shape)); // (where the hatch was there's no wall)
+			List<KeyValuePair<float, Segment>> tones = new List<KeyValuePair<float, Segment>>();
+			float usual = UsualTone;
+			AddTones(tones, side, view, pieces, door, beyond, 0.07f, 0.16f, 0.26f);
+			if (tones.Count < 6)
+			{
+				// In a small cabin the end wall stops right outside its hatch, and further out there's only the side walls,
+				// seen edge on. Then it looks right next to where the hatch was after all, and takes one of the lightest
+				// spots there.
+				AddTones(tones, side, view, pieces, door, beyond, 0.025f, 0.045f);
+				usual = LightTone;
+			}
+			tones.Sort((p, q) => p.Key.CompareTo(q.Key));
+			return tones.Count < 3 ? null : tones[(int)(tones.Count * usual)].Value;
+		}
+
+		// Adds the look of the wall at spots around a doorway, on rings so far beyond "beyond" from it, each with how light
+		// the wall is there
+		static void AddTones(List<KeyValuePair<float, Segment>> tones, int side, EndView view, List<Piece> pieces, DoorShape door, float beyond, params float[] rings)
+		{
 			List<Vector2> around = new List<Vector2>();
-			foreach (float further in new[] { 0.07f, 0.16f, 0.26f })
+			foreach (float further in rings)
 			{
 				List<Vector2> loop = door.Loop(beyond + further);
 				int count = door.IsRound ? loop.Count : loop.Count - 1; // not along the sill
 				for (int n = 0; n < count; n += 2) around.Add((loop[n] + loop[(n + 1) % loop.Count]) * 0.5f);
 			}
-			List<KeyValuePair<float, Segment>> tones = new List<KeyValuePair<float, Segment>>();
 			foreach (Vector2 at in around)
 			{
 				float furthest = view.SliceDepth - 0.05f, limit = view.WallDepthAt(at.x, at.y) + 0.03f;
@@ -538,6 +559,7 @@ namespace FreeBuildIVA
 							if (Math.Min(a.x, Math.Min(b.x, c.x)) > at.x || Math.Max(a.x, Math.Max(b.x, c.x)) < at.x || Math.Min(a.y, Math.Min(b.y, c.y)) > at.y || Math.Max(a.y, Math.Max(b.y, c.y)) < at.y) continue;
 							float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
 							if (area * view.Outward > -1e-9f) continue; // edge on, or facing away from the cabin
+							if (area * area < Facing * Facing * Vector3.Cross(b - a, c - a).sqrMagnitude) continue; // a side wall: no wall a doorway is in
 							float u = ((at.x - a.x) * (c.y - a.y) - (at.y - a.y) * (c.x - a.x)) / area, v = ((b.x - a.x) * (at.y - a.y) - (b.y - a.y) * (at.x - a.x)) / area;
 							if (u < 0 || v < 0 || u + v > 1) continue;
 							float depth = (a.z + (b.z - a.z) * u + (c.z - a.z) * v) * view.Outward;
@@ -553,17 +575,19 @@ namespace FreeBuildIVA
 				Vector3 tone = PictureOf(there.Look, pieces).At(there.UV0);
 				tones.Add(new KeyValuePair<float, Segment>(tone.x + tone.y + tone.z, there));
 			}
-			tones.Sort((p, q) => p.Key.CompareTo(q.Key));
-			return tones.Count < 3 ? null : tones[(int)(tones.Count * UsualTone)].Value;
 		}
 
 		const float UsualTone = 0.6f; // a little lighter than the one in the middle: the darkest ones are that painted shadow
+		const float LightTone = 0.85f; // right next to the hatch most of the wall is in that shadow
+		const float Facing = 0.5f; // how squarely a wall has to face along the join to count as the wall around a doorway
 
 		// How far into the cabin the wall comes around a doorway, at most, out to "reach" from it: that's where a frame sits
-		static float WallFace(EndView view, DoorShape door, float reach)
+		// "panel": the depth of the panel that closes the old hatch's place around the doorway, if there is one. Then the
+		// frame stands on that, and on what wall there is right next to the doorway.
+		static float WallFace(EndView view, DoorShape door, float reach, float panel = float.NaN)
 		{
 			List<Vector2> inner = door.Loop(FrameWide * 0.2f), outer = door.Loop(reach);
-			float depth = float.MaxValue;
+			float depth = float.IsNaN(panel) ? float.MaxValue : panel;
 			int count = door.IsRound ? inner.Count : inner.Count - 1; // not along the sill
 			for (int i = 0; i < count; ++i)
 			{
@@ -573,7 +597,9 @@ namespace FreeBuildIVA
 					for (int k = 0; k < 4; ++k)
 					{
 						Vector2 p = a + (b - a) * (k / 4f);
-						depth = Math.Min(depth, view.WallDepthAt(p.x, p.y));
+						if (float.IsNaN(panel)) { depth = Math.Min(depth, view.WallDepthAt(p.x, p.y)); continue; }
+						float there = view.WallDepthNear(p.x, p.y);
+						if (!float.IsNaN(there)) depth = Math.Min(depth, there);
 					}
 				}
 			}
@@ -640,11 +666,16 @@ namespace FreeBuildIVA
 
 			Lining[] linings = { new Lining(), new Lining() };
 			// Where the old hatch was bigger than the doorway, its hole in the wall would show beside the frame. That gets a
-			// panel over it, in the wall's own colour and level with the wall.
+			// panel over it, in the wall's own colour. It lies on the wall right around where the hatch was: a hatch can sit
+			// in a hollow of its own, and then the panel belongs on the bottom of that.
 			float[] beyond = { a1.HatchBeyond(shape), b1.HatchBeyond(shape) }, face = new float[2], front = new float[2];
+			float[] panelAt = { float.NaN, float.NaN };
 			for (int side = 0; side < 2; ++side)
 			{
-				face[side] = WallFace(views[side], door, Math.Max(FrameWide, beyond[side] + 0.03f));
+				bool hasPanel = beyond[side] >= FrameWide - 0.01f;
+				if (hasPanel) panelAt[side] = views[side].HatchEdgeDepth(shape) - 0.002f;
+				face[side] = WallFace(views[side], door, hasPanel && !float.IsNaN(panelAt[side]) ? FrameWide : Math.Max(FrameWide, beyond[side] + 0.03f), panelAt[side]);
+				if (hasPanel && float.IsNaN(panelAt[side])) panelAt[side] = face[side] - 0.002f; // (no wall there to go by)
 				front[side] = (face[side] - FrameThick) * views[side].Outward; // where the frame's front is, along the join
 			}
 
@@ -680,20 +711,21 @@ namespace FreeBuildIVA
 					Vector3 outwards = new Vector3(d.y - c.y, c.x - d.x, 0).normalized;
 					Plate(lining, trim, faces, a + at, b + at, c + at, d + at, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
 					// its outer side, back into the wall
-					Vector3 back0 = along * ((views[side].WallDepthAt(c.x, c.y) + 0.04f) * outward), back1 = along * ((views[side].WallDepthAt(d.x, d.y) + 0.04f) * outward);
+					float least = float.IsNaN(panelAt[side]) ? float.MinValue : panelAt[side]; // (as far as the panel at least, if the frame stands on that)
+					Vector3 back0 = along * ((Math.Max(views[side].WallDepthAt(c.x, c.y), least) + 0.04f) * outward), back1 = along * ((Math.Max(views[side].WallDepthAt(d.x, d.y), least) + 0.04f) * outward);
 					Plate(lining, trim, outwards, c + at, d + at, c + back0, d + back1, Vector2.zero, Vector2.zero, Vector2.zero, Vector2.zero);
 				}
 			}
 
 			for (int side = 0; side < 2; ++side)
 			{
-				if (beyond[side] < FrameWide - 0.01f) continue;
+				if (float.IsNaN(panelAt[side])) continue;
 				Segment own = wallLooks[side];
 				Lining lining = linings[side];
 				List<int> panel = lining.TrianglesFor(own == null ? Lining.FrameLook : InOneColour(lining, own, side == 0 ? piecesA : piecesB));
 				Vector2 ownUV = own == null ? Vector2.zero : (own.UV0 + own.UV1) * 0.5f, ownLight = own == null ? Vector2.zero : (own.Light0 + own.Light1) * 0.5f;
 				List<Vector2> inner = door.Loop(FrameWide - 0.012f), wide = door.Loop(beyond[side] + 0.03f);
-				Vector3 at = along * ((face[side] - 0.002f) * views[side].Outward), faces = new Vector3(0, 0, -views[side].Outward);
+				Vector3 at = along * (panelAt[side] * views[side].Outward), faces = new Vector3(0, 0, -views[side].Outward);
 				for (int i = 0; i < sides; ++i)
 				{
 					int j = (i + 1) % inner.Count;

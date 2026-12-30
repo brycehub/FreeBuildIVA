@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.1
+
+- A round hole between two rooms stays in line with their hatches. It used to move up to a hand's width to one side if it could be bigger there, and then it cut across the ring or the hollow a round hatch sits in, with a broad plain plate over the rest. Between a Hitchhiker and a lab, or two labs, it's now a hole in the middle of where the hatch was: half a metre across instead of nearly one, and a kerbal still fits through.
+- The panel that closes what's left of an old hatch's place lies where the hatch was. Where a hatch sits in a hollow of its own, like the Hitchhiker's, the panel hung in the air in front of the hollow and the frame stood on a drum.
+- In small rooms, like the 1.25 m Station Parts ones, that panel and the inside of the passage came out nearly black. They get the wall's colour now.
+- Rooms in parts that fold out, like the Planetary Base greenhouse: FreeIva keeps their hatches locked until the part is deployed, so an opening only appears in flight after that. The builder says so now when you pick "No door" or "No wall" there.
+- The tip on the "No wall" button says what the button has done since 0.14.0: one big room, or a doorway where the two rooms aren't the same shape.
+
 ## 0.14.0
 
 - "No wall" between rooms that don't have the same shape makes a doorway now: one plain opening with a frame and a threshold, as big as fits between what stands in both rooms. Before, the opening followed the exact shape the two rooms shared, with every beam, shelf and groove in it, which gave ragged edges, black strips and things cut in half.
