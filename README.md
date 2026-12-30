@@ -3,10 +3,10 @@
 Build the inside of your ships in Kerbal Space Program.
 
 - **A VAB for interiors.** Place, move, turn and remove seats, furniture, floors, walls, ladders and flags in any cabin, in the hangar or in flight.
-- **Cabins that join up.** Take out the door or the whole wall between two connected parts, and the floor, walls and ceiling carry straight on into the next one.
+- **Cabins that join up.** Take out the door between two connected parts. As an experimental option the whole wall can go too, and the floor, walls and ceiling carry straight on into the next one.
 - **Walk through it.** It's built on [FreeIva](https://github.com/FirstPersonKSP/FreeIva), so you can get out of your seat and use everything you built.
 
-![The wall between a Mk2 cockpit and its crew cabin, taken out](docs/no-wall.jpg)
+![The wall between a Mk2 cockpit and its crew cabin, taken out with wallRemoval switched on](docs/no-wall.jpg)
 
 | | |
 |---|---|
@@ -65,7 +65,7 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 | Esc | cancel, or finish |
 
 **Doors, walls and exits** stay until you take them out, in the Doorways box on the right:
-- To another cabin: door, no door or no wall. A doorway has one door, and you pick which way it opens.
+- To another cabin: door or no door, and no wall if you set `wallRemoval = true` in `Settings.cfg` (experimental, off by default: some pairs of cabins get ragged edges, gaps or a step in the floor). A doorway has one door, and you pick which way it opens.
 - Adapters, decouplers and fuel tanks between two cabins work too. FreeIva starts most fuel tanks as Blocked: right-click them in the hangar and set FreeIva to Passable first.
 - The flexible ports of [Flexible Docking](https://github.com/DMagic1/KSP_Flexible_Docking) have a tunnel inside that bends along with them.
 - To the outside: exit or no exit. The hatch goes and the wall closes up.
@@ -91,7 +91,7 @@ Interiors are saved with the craft and with ships in flight. A cabin holds as ma
 ## Good to know
 
 - Made and tested on KSP 1.12.5 with Making History and Breaking Ground.
-- Joining works best between parts of the same size. Between very different ones the wall stays, or a small lip is left.
+- Taking out walls works best between parts of the same size. Between very different ones the wall stays, or a small lip is left.
 - Centrifuges: tested with the six from [Station Parts Expansion Redux](https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux). Walls between the core and the next cabin come out if the two are about the same size.
 - Found something broken? [Open an issue](../../issues) with a picture and your `KSP.log`.
 

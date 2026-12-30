@@ -686,7 +686,8 @@ namespace FreeBuildIVA.Builder
 				row.Exit = isExit ? exits[i - ways.Count] : null;
 				row.Way = isExit ? null : ways[i];
 				string port = isExit ? session.PortAt(here, row.Exit) : null, blocker = isExit && port == null ? session.BlockerAt(here, row.Exit) : null;
-				if (row.Buttons[2].gameObject.activeSelf == isExit) row.Buttons[2].gameObject.SetActive(!isExit);
+				bool hasThird = !isExit && Settings.WallRemoval;
+				if (row.Buttons[2].gameObject.activeSelf != hasThird) row.Buttons[2].gameObject.SetActive(hasThird);
 				for (int s = 0; s < 2; ++s)
 				{
 					string label = isExit && port == null ? blocker != null && s == 0 ? "Hatch" : exitLabels[s] : wayLabels[s];

@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.15.0
+
+- Taking out whole walls between cabins is an experimental option now, and it's off: it works well between some cabins and leaves ragged edges or gaps between others. Set `wallRemoval = true` in `Settings.cfg` to get the "No wall" button back. Doors can always come out.
+- Ships where you took out walls have those walls back while it's off, with an open doorway in them. They remember it: switch it on and the walls are gone again.
+
 ## 0.14.3
 
 - The doorway with a frame is gone. It came in with 0.13.4, one version before the ones 0.14.2 took out, so it was still there: between a Mk2 or Mk3 cockpit and its cabin, at the MMSEV command node and HDU, between Planetary Base rooms and in some others. "No wall" follows the shape the two rooms share there again, as it did up to 0.13.3.

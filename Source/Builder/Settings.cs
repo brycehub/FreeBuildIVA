@@ -16,7 +16,10 @@ namespace FreeBuildIVA.Builder
 		public static string NotEquipment = "Akita.Bed, Akita.Cab, Akita.Base, Ranger.MountPoint, noseConeAdapter, roverBody*, KAL9000";
 		public static string Quiet = "KerbalEngineer, EditorExtensionsRedux";
 
-		static bool isLoaded;
+		static bool isLoaded, wallRemoval;
+
+		// Whether walls between cabins can come out at all. Ships remember "no wall" while it's off, and are shown with just the door gone.
+		public static bool WallRemoval { get { Load(); return wallRemoval; } }
 
 		public static void Load()
 		{
@@ -25,6 +28,10 @@ namespace FreeBuildIVA.Builder
 			if (nodes.Length == 0) return;
 			isLoaded = true;
 			ConfigNode node = nodes[0];
+			bool removeWalls = false; // to have them all come out by itself, they have to be able to
+			node.TryGetValue("wallRemoval", ref wallRemoval);
+			node.TryGetValue("removeWalls", ref removeWalls);
+			wallRemoval |= removeWalls;
 			node.TryGetValue("seatsSetCrewCapacity", ref SeatsSetCrewCapacity);
 			node.TryGetValue("gravityInHangar", ref GravityInHangar);
 			node.TryGetValue("flySpeed", ref FlySpeed);

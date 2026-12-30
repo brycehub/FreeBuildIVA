@@ -375,6 +375,7 @@ namespace FreeBuildIVA.Builder
 		public void SetWay(Way way, int state)
 		{
 			int before = way.State;
+			if (state == Way.NoWall && !Settings.WallRemoval) return;
 			if (state == before || !way.A.IsReady || !way.B.IsReady) return;
 			Step step = new Step { Way = way, WayBefore = way.Choice, WayAfter = state, SideBefore = way.DoorSide, SideAfter = way.DoorSide };
 			way.IsAjar = false;
@@ -509,8 +510,9 @@ namespace FreeBuildIVA.Builder
 			foreach (Way way in ways)
 			{
 				if (way.A != room && way.B != room) continue;
-				if (way.At(room).Prop != null && hit.collider.transform.IsChildOf(way.At(room).Prop)) return way;
+				if (way.At(room).Prop != null && hit.collider.transform.IsChildOf(way.At(room).Prop)) return way.State != Way.Closed && !Settings.WallRemoval ? null : way; // with the door gone there's nothing more to take out
 			}
+			if (!Settings.WallRemoval) return null;
 			foreach (Way way in ways)
 			{
 				if ((way.A != room && way.B != room) || way.State == Way.NoWall || way.At(room).Prop == null) continue;

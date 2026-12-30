@@ -12,7 +12,7 @@ using UnityEngine;
 
 [assembly: AssemblyTitle("FreeBuildIVA")]
 [assembly: AssemblyVersion(FreeBuildIVA.OpenDoorways.Version + ".0")]
-[assembly: KSPAssembly("FreeBuildIVA", 0, 14, 3)]
+[assembly: KSPAssembly("FreeBuildIVA", 0, 15, 0)]
 [assembly: KSPAssemblyDependency("FreeIva", 0, 2, 0)]
 
 namespace FreeBuildIVA
@@ -20,7 +20,7 @@ namespace FreeBuildIVA
 	[KSPAddon(KSPAddon.Startup.Flight, false)]
 	public class OpenDoorways : MonoBehaviour
 	{
-		public const string Version = "0.14.3";
+		public const string Version = "0.15.0";
 		const int FramesBetweenScans = 5;
 		const int ScansBeforeReport = 40; // gives FreeIva time to finish connecting hatches
 
@@ -291,7 +291,11 @@ namespace FreeBuildIVA
 		{
 			FreeIvaHatch other = hatch.ConnectedHatch;
 			if (Ask == null || other == null) return Undecided;
-			try { return Ask(hatch, other); }
+			try
+			{
+				int choice = Ask(hatch, other);
+				return choice == NoWall && !Builder.Settings.WallRemoval ? NoDoor : choice;
+			}
 			catch (Exception e)
 			{
 				OpenDoorways.Log("couldn't look up a doorway, keeping it shut: " + e.Message);
