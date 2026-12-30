@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.14.3
+
+- The doorway with a frame is gone. It came in with 0.13.4, one version before the ones 0.14.2 took out, so it was still there: between a Mk2 or Mk3 cockpit and its cabin, at the MMSEV command node and HDU, between Planetary Base rooms and in some others. "No wall" follows the shape the two rooms share there again, as it did up to 0.13.3.
+- The rest of 0.13.4 stays: the floor that runs on level between rooms with a raised floor, the plate for "No exit", and no crack next to the hinges of doors.
+- Nothing changes in saved ships: every doorway keeps the setting it has.
+
 ## 0.14.2
 
 - The openings between rooms are the way they were in 0.13.4 again. "No wall" follows the shape the two rooms share, so a Mk2 cockpit and its cabin run into each other at a slant as before, instead of getting a doorway with a frame.

@@ -1,10 +1,7 @@
-// Two things for cabins that weren't made to be one room, after the wall between them is gone.
+// For cabins that weren't made to be one room, after the wall between them is gone.
 //
 // Many have a floor that lies in there as a separate deck, which stops a bit before the wall. The walls get joined below it, so
 // there'd be a dip to step over. That gets a piece of deck, in the colours of both of them.
-//
-// And where a square doorway meets a round room, the shape they share has the corners of every beam in it. That becomes a
-// doorway: the biggest plain rectangle in there, with a frame around it.
 
 using System;
 using System.Collections.Generic;
@@ -14,8 +11,6 @@ namespace FreeBuildIVA
 {
 	partial class WallRemover
 	{
-		// ---- the deck ----
-
 		struct Spot { public int Piece, Part, Corner; public float Height; public bool IsThere; }
 
 		class Deck
@@ -209,130 +204,6 @@ namespace FreeBuildIVA
 			lining.UV.AddRange(new[] { uv0, uv1, uv0, uv1 });
 			lining.Light.AddRange(new[] { light0, light1, light0, light1 });
 			Lining.Quad(lining.Points, triangles, first, facing);
-		}
-
-		// ---- the doorway ----
-
-		// Hands back the outline of the smaller cabin as a plain doorway, or null if the shape is fine as it is
-		static List<Segment> PlainDoorway(Opening found, List<Segment> outlineA, List<Segment> outlineB, List<Piece> piecesA, List<Piece> piecesB, Vector2 up, out int side, out string seen, out Vector2 sill)
-		{
-			sill = Vector2.zero;
-			const float Plain = 0.95f, Clear = 0.045f, Step = 0.02f, Corner = 0.09f;
-			const int Half = 70;
-			side = found.AreaA < found.AreaB ? 0 : 1;
-			seen = " (up " + up.ToString("0.0") + ")";
-			if (up.sqrMagnitude < 0.5f || found.IsCompartment || found.Area > Math.Max(found.AreaA, found.AreaB) * 0.7f) return null;
-			// is the bigger one in the way in the upper half? The floor doesn't count, that's where they're meant to meet
-			float around = 0, inTheWay = 0;
-			foreach (Opening.Edge edge in found.Edges)
-			{
-				float length = (float)Math.Sqrt((edge.X1 - edge.X0) * (edge.X1 - edge.X0) + (edge.Y1 - edge.Y0) * (edge.Y1 - edge.Y0));
-				around += length;
-				if ((side == 0 ? edge.SolidB : edge.SolidA) && (edge.X0 + edge.X1) * up.x + (edge.Y0 + edge.Y1) * up.y > 0.2f) inTheWay += length;
-			}
-			seen = " (" + (inTheWay * 100 / Math.Max(0.01f, around)).ToString("0") + "% in the way)";
-			if (inTheWay < around * 0.06f && found.Plainness > Plain) return null;
-
-			// how far it goes to both sides at every height
-			Vector2 right = new Vector2(up.y, -up.x);
-			float[] wide = new float[2 * Half + 1];
-			for (int row = -Half; row <= Half; ++row)
-			{
-				float most = 0;
-				for (int i = 0; i <= Half; ++i)
-				{
-					// away from the walls and the ceiling, but right down to the floor
-					bool isFree = true;
-					foreach (int way in new[] { -1, 1 })
-					{
-						Vector2 spot = right * (way * i * Step) + up * (row * Step), aside = spot + right * (way * Clear), above = spot + up * Clear;
-						isFree &= found.DistanceAt(spot.x, spot.y) < -0.004f && found.DistanceAt(aside.x, aside.y) < 0 && found.DistanceAt(above.x, above.y) < 0;
-					}
-					if (!isFree) break;
-					most = i * Step;
-				}
-				wide[row + Half] = most;
-			}
-			float best = 0, x = 0, low = 0, high = 0;
-			for (int from = 0; from >= -Half && wide[from + Half] > 0; --from)
-			{
-				float narrow = float.MaxValue;
-				for (int row = from; row <= 0; ++row) narrow = Math.Min(narrow, wide[row + Half]);
-				for (int to = 0; to <= Half; ++to)
-				{
-					narrow = Math.Min(narrow, wide[to + Half]);
-					if (narrow <= 0) break;
-					float area = 2 * narrow * (to - from) * Step;
-					if (area <= best) continue;
-					best = area;
-					x = narrow;
-					low = from * Step;
-					high = to * Step;
-				}
-			}
-			seen += ", box " + (2 * x).ToString("0.00") + " x " + (high - low).ToString("0.00");
-			if (best < SmallestOpening || best < found.Area * 0.5f || x < 0.28f || high - low < 0.7f) return null;
-
-			sill = new Vector2(x, low);
-
-			// one ordinary colour all around, not the black one from deep down in a groove
-			List<Segment> outline = side == 0 ? outlineA : outlineB;
-			List<Piece> pieces = side == 0 ? piecesA : piecesB;
-			List<KeyValuePair<float, Segment>> tones = new List<KeyValuePair<float, Segment>>();
-			foreach (Segment s in outline)
-			{
-				Picture picture = s.Look < 0 ? null : PictureOf(s.Look, pieces);
-				if (picture == null) continue;
-				Vector3 tone = picture.At((s.UV0 + s.UV1) * 0.5f);
-				float light = tone.x + tone.y + tone.z, length = Mathf.Sqrt((s.X1 - s.X0) * (s.X1 - s.X0) + (s.Y1 - s.Y0) * (s.Y1 - s.Y0));
-				if (light < 0.45f) continue;
-				for (float l = 0; l < length; l += 0.05f) tones.Add(new KeyValuePair<float, Segment>(light, s));
-			}
-			tones.Sort((p, q) => p.Key.CompareTo(q.Key));
-			Segment look = tones.Count == 0 ? null : tones[tones.Count / 2].Value;
-
-			List<Vector2> loop = new List<Vector2>();
-			float round = Math.Min(Corner, x * 0.5f);
-			for (int quarter = 0; quarter < 4; ++quarter)
-			{
-				Vector2 middle = new Vector2((quarter == 0 || quarter == 3 ? 1 : -1) * (x - round), quarter < 2 ? high - round : low + round);
-				for (int i = 0; i <= 5; ++i)
-				{
-					float angle = (quarter + i / 5f) * Mathf.PI / 2;
-					Vector2 p = middle + new Vector2(Mathf.Cos(angle), Mathf.Sin(angle)) * round;
-					loop.Add(right * p.x + up * p.y);
-				}
-			}
-			List<Segment> plain = new List<Segment>();
-			Vector2 center = up * ((low + high) / 2);
-			for (int i = 0; i < loop.Count; ++i)
-			{
-				Vector2 a = loop[i], b = loop[(i + 1) % loop.Count];
-				if ((b - a).sqrMagnitude < 1e-8f) continue;
-				Vector2 along = (b - a).normalized, face = new Vector2(-along.y, along.x);
-				if (Vector2.Dot(face, center - (a + b) * 0.5f) < 0) face = -face;
-				Segment s = new Segment { Side = side, X0 = a.x, Y0 = a.y, X1 = b.x, Y1 = b.y, FaceX = face.x, FaceY = face.y };
-				s.Normal0 = s.Normal1 = new Vector3(face.x, face.y, 0);
-				if (look != null)
-				{
-					s.Look = look.Look;
-					s.UV0 = s.UV1 = (look.UV0 + look.UV1) * 0.5f;
-					s.Light0 = s.Light1 = (look.Light0 + look.Light1) * 0.5f;
-					s.HasLight = look.HasLight;
-				}
-				plain.Add(s);
-			}
-			return plain;
-		}
-
-		// Something to walk on, right through the doorway and up to the floors of both cabins. "sill" is how far it goes to both sides, and how high it is.
-		static void AddSill(Lining lining, EndView viewA, EndView viewB, Vector2 up, Vector2 sill)
-		{
-			Vector3 right3 = new Vector2(up.y, -up.x), low = (Vector3)(up * sill.y), along = Vector3.forward;
-			float from = viewA.SliceDepth - 0.12f, to = -viewB.SliceDepth + 0.12f;
-			int first = lining.SolidPoints.Count;
-			lining.SolidPoints.AddRange(new[] { -right3 * sill.x + low + along * from, right3 * sill.x + low + along * from, -right3 * sill.x + low + along * to, right3 * sill.x + low + along * to });
-			Lining.Quad(lining.SolidPoints, lining.SolidTriangles, first, up);
 		}
 
 		// Which way is up in there, seen from the join. Nothing if nobody can tell, or if that's along the join.
