@@ -20,6 +20,31 @@ namespace FreeBuildIVA
 			Color32 c = Pixels[Math.Min(y, Height - 1) * Width + Math.Min(x, Width - 1)];
 			return new Vector3(c.r / 255f, c.g / 255f, c.b / 255f);
 		}
+
+		// The same, in between the pixels
+		public Vector3 Smooth(Vector2 uv)
+		{
+			float x = (uv.x - (float)Math.Floor(uv.x)) * Width - 0.5f, y = (uv.y - (float)Math.Floor(uv.y)) * Height - 0.5f;
+			int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
+			float fx = x - x0, fy = y - y0;
+			return (Pixel(x0, y0) * (1 - fx) + Pixel(x0 + 1, y0) * fx) * (1 - fy) + (Pixel(x0, y0 + 1) * (1 - fx) + Pixel(x0 + 1, y0 + 1) * fx) * fy;
+		}
+
+		public float SmoothAlpha(Vector2 uv)
+		{
+			float x = (uv.x - (float)Math.Floor(uv.x)) * Width - 0.5f, y = (uv.y - (float)Math.Floor(uv.y)) * Height - 0.5f;
+			int x0 = (int)Math.Floor(x), y0 = (int)Math.Floor(y);
+			float fx = x - x0, fy = y - y0;
+			return ((Alpha(x0, y0) * (1 - fx) + Alpha(x0 + 1, y0) * fx) * (1 - fy) + (Alpha(x0, y0 + 1) * (1 - fx) + Alpha(x0 + 1, y0 + 1) * fx) * fy) / 255f;
+		}
+
+		int Alpha(int x, int y) { return Pixels[(y + Height) % Height * Width + (x + Width) % Width].a; }
+
+		Vector3 Pixel(int x, int y)
+		{
+			Color32 c = Pixels[(y + Height) % Height * Width + (x + Width) % Width];
+			return new Vector3(c.r / 255f, c.g / 255f, c.b / 255f);
+		}
 	}
 
 	static class Pattern

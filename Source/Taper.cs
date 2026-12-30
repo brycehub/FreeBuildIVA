@@ -42,31 +42,40 @@ namespace FreeBuildIVA
 				Taper taper = new Taper { Middle = middle };
 				taper.Shapes[0] = a;
 				taper.Shapes[1] = b;
-				if (taper.Trace()) return taper;
+				if (taper.Trace(false) && (taper.Trace(true) || taper.Trace(false))) return taper;
 			}
 			return null;
 		}
 
 		// Only works if you can see all of both shapes from the middle
-		bool Trace()
+		bool Trace(bool byBends)
 		{
+			Ribs.Clear();
 			List<Corner>[] corners = new List<Corner>[2];
 			for (int side = 0; side < 2; ++side) if ((corners[side] = CornersOf(Shapes[side])) == null) return false;
+
+			if (byBends) PairBends(corners[0], corners[1]);
 
 			// corners that belong together: each is the other's nearest
 			const float Near = 0.2f;
 			foreach (Corner one in corners[0])
 			{
-				Corner two = Nearest(corners[1], one);
-				if (Between(one, two) < Near && Nearest(corners[0], two) == one) { one.Partner = two; two.Partner = one; }
+				if (one.Partner != null) continue;
+				Corner two = Nearest(corners[1], one, byBends);
+				if (two != null && two.Partner == null && Between(one, two) < Near && Nearest(corners[0], two, byBends) == one && FitsIn(corners[0], one, two)) { one.Partner = two; two.Partner = one; }
 			}
 			List<KeyValuePair<float, Rib>> ribs = new List<KeyValuePair<float, Rib>>();
 			foreach (Corner one in corners[0])
 			{
-				Vector2 other = one.Partner != null ? one.Partner.At : EdgeAt(corners[1], one.Angle);
-				ribs.Add(new KeyValuePair<float, Rib>(one.Partner != null ? one.Angle + Turn(one.Angle, one.Partner.Angle) / 2 : one.Angle, new Rib { A = one.At, B = other }));
+				float other = one.Partner != null ? one.Partner.Angle : byBends ? Across(corners[0], one.Angle) : one.Angle;
+				ribs.Add(new KeyValuePair<float, Rib>(one.Angle + Turn(one.Angle, other) / 2, new Rib { A = one.At, B = one.Partner != null ? one.Partner.At : EdgeAt(corners[1], other) }));
 			}
-			foreach (Corner two in corners[1]) if (two.Partner == null) ribs.Add(new KeyValuePair<float, Rib>(two.Angle, new Rib { A = EdgeAt(corners[0], two.Angle), B = two.At }));
+			foreach (Corner two in corners[1])
+			{
+				if (two.Partner != null) continue;
+				float other = byBends ? Across(corners[1], two.Angle) : two.Angle;
+				ribs.Add(new KeyValuePair<float, Rib>(two.Angle + Turn(two.Angle, other) / 2, new Rib { A = EdgeAt(corners[0], other), B = two.At }));
+			}
 			ribs.Sort((p, q) => p.Key.CompareTo(q.Key));
 
 			float most = 0;
@@ -81,6 +90,80 @@ namespace FreeBuildIVA
 			return Ribs.Count >= 3 && most > Same && most < Furthest;
 		}
 
+		// Corners where the wall bends the same way on both sides, like the top and the bottom of the padding. Those belong together
+		// even if another one is a little nearer.
+		static void PairBends(List<Corner> ones, List<Corner> twos)
+		{
+			const float Near = 0.3f, Alike = 0.5f, Weight = 0.3f, Bend = 0.25f;
+			List<KeyValuePair<float, Corner[]>> pairs = new List<KeyValuePair<float, Corner[]>>();
+			for (int i = 0; i < ones.Count; ++i)
+			{
+				float before = WayFrom(ones, i, -1), after = WayFrom(ones, i, 1);
+				if (Math.Abs(Turn(before + (float)Math.PI, after)) < Bend) continue; // hardly a corner
+				for (int j = 0; j < twos.Count; ++j)
+				{
+					float apart = Between(ones[i], twos[j]);
+					if (apart > Near) continue;
+					float different = Math.Abs(Turn(before, WayFrom(twos, j, -1))) + Math.Abs(Turn(after, WayFrom(twos, j, 1)));
+					if (different < Alike) pairs.Add(new KeyValuePair<float, Corner[]>(apart + different * Weight, new[] { ones[i], twos[j] }));
+				}
+			}
+			pairs.Sort((p, q) => p.Key.CompareTo(q.Key));
+			foreach (KeyValuePair<float, Corner[]> pair in pairs)
+			{
+				Corner one = pair.Value[0], two = pair.Value[1];
+				if (one.Partner != null || two.Partner != null || !FitsIn(ones, one, two)) continue;
+				one.Partner = two;
+				two.Partner = one;
+			}
+		}
+
+		// The direction the wall goes from a corner, looked at over a few centimetres
+		static float WayFrom(List<Corner> corners, int i, int step)
+		{
+			float left = 0.06f;
+			Vector2 from = corners[i].At, at = from;
+			for (int k = 1; k < corners.Count; ++k)
+			{
+				Vector2 next = corners[((i + step * k) % corners.Count + corners.Count) % corners.Count].At;
+				float length = (next - at).magnitude;
+				if (length >= left) { at += (next - at) * (left / length); break; }
+				left -= length;
+				at = next;
+			}
+			return (float)Math.Atan2(at.y - from.y, at.x - from.x);
+		}
+
+		// Whether two corners can be connected without crossing the pairs there are
+		static bool FitsIn(List<Corner> ones, Corner one, Corner two)
+		{
+			foreach (Corner other in ones)
+			{
+				if (other.Partner == null || other == one) continue;
+				float here = Turn(other.Angle, one.Angle), there = Turn(other.Partner.Angle, two.Angle);
+				if (Math.Abs(here) < 1.5f && here * there <= 0) return false;
+			}
+			return true;
+		}
+
+		// Which direction on the other shape goes with a direction on this one: the pairs on either side of it say how far it's moved
+		static float Across(List<Corner> corners, float angle)
+		{
+			Corner before = null, after = null;
+			float back = float.MaxValue, on = float.MaxValue;
+			foreach (Corner corner in corners)
+			{
+				if (corner.Partner == null) continue;
+				float turn = Turn(angle, corner.Angle), full = (float)(2 * Math.PI);
+				float ahead = turn < 0 ? turn + full : turn, behind = ahead == 0 ? 0 : full - ahead;
+				if (ahead < on) { on = ahead; after = corner; }
+				if (behind < back) { back = behind; before = corner; }
+			}
+			if (before == null || back + on < 1e-6f) return angle;
+			float moved = Turn(before.Angle, before.Partner.Angle), then = Turn(after.Angle, after.Partner.Angle);
+			return angle + moved + (then - moved) * back / (back + on);
+		}
+
 		float AngleOf(Vector2 p) { return (float)Math.Atan2(p.y - Middle.y, p.x - Middle.x); }
 
 		// The shortest way around from one angle to another
@@ -92,10 +175,10 @@ namespace FreeBuildIVA
 
 		static float Between(Corner a, Corner b) { return Math.Abs(Turn(a.Angle, b.Angle)); }
 
-		static Corner Nearest(List<Corner> corners, Corner to)
+		static Corner Nearest(List<Corner> corners, Corner to, bool onlyFree)
 		{
 			Corner best = null;
-			foreach (Corner corner in corners) if (best == null || Between(corner, to) < Between(best, to)) best = corner;
+			foreach (Corner corner in corners) if (!(onlyFree && corner.Partner != null) && (best == null || Between(corner, to) < Between(best, to))) best = corner;
 			return best;
 		}
 

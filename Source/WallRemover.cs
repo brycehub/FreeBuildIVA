@@ -248,7 +248,8 @@ namespace FreeBuildIVA
 			bool isLevel = upA == Vector2.zero || upB == Vector2.zero || Vector2.Dot(upA, upB) > 0.98f;
 
 			Opening opening = null;
-			Lining[] linings = null;
+			Lining[] linings = null, painted = null;
+			Fade fade = null;
 			string reason = null;
 			Task task = new Task(() =>
 			{
@@ -304,13 +305,23 @@ namespace FreeBuildIVA
 					}
 					sizes += ", tapered from " + a1.SliceDepth.ToString("0.00") + " to " + b1.SliceDepth.ToString("0.00");
 					linings = Lining.Make(taper, a1, b1, outlineA, outlineB, line => PictureOf(line.Look, line.Side == 0 ? piecesA : piecesB));
+					if (Debugging) foreach (Taper.Rib rib in taper.Ribs) DebugText += string.Format("rib {0:0.0000},{1:0.0000} to {2:0.0000},{3:0.0000}\n", rib.A.x, rib.A.y, rib.B.x, rib.B.y);
+					fade = Lining.Trace(taper, a1, b1, (side, into) => side == 0 ? PlainOutline(0, a1, a1.SliceDepth - into, piecesA) : PlainOutline(1, b1, b1.SliceDepth - into, piecesB));
+					if (fade == null) sizes += ", nothing to paint it with";
+					else painted = Lining.Make(taper, a1, b1, outlineA, outlineB, line => PictureOf(line.Look, line.Side == 0 ? piecesA : piecesB), fade);
 					joint.A.Region = taper.Shapes[0];
 					joint.B.Region = taper.Shapes[1];
 					CutAll(piecesA, found, a1, outlineA, joint.A.Region);
 					CutAll(piecesB, found, b1, outlineB, joint.B.Region);
-					AddBacks(linings[0], a1, piecesA, backsA, found);
-					AddBacks(linings[1], b1, piecesB, backsB, found);
-					if (isLevel) sizes += Bridge(linings, piecesA, piecesB, a1, b1, found, upright);
+					string bridged = "";
+					foreach (Lining[] both in new[] { linings, painted })
+					{
+						if (both == null) continue;
+						AddBacks(both[0], a1, piecesA, backsA, found);
+						AddBacks(both[1], b1, piecesB, backsB, found);
+						if (isLevel) bridged = Bridge(both, piecesA, piecesB, a1, b1, found, upright);
+					}
+					sizes += bridged;
 					found.ForgetDetails();
 					foreach (Opening shape in taper.Shapes) shape.ForgetDetails();
 					reason = sizes;
@@ -339,11 +350,29 @@ namespace FreeBuildIVA
 			}
 			if (hatchA == null || hatchB == null) yield break; // unloaded while we were working
 
+			Material paint = null;
+			List<UnityEngine.Object> made = new List<UnityEngine.Object>();
+			if (painted != null)
+			{
+				Dictionary<int, Sheet>[] sheets = { ReadSheets(fade.Looks[0], piecesA), ReadSheets(fade.Looks[1], piecesB) };
+				if (sheets[0] == null || sheets[1] == null) reason += ", couldn't read its textures";
+				else
+				{
+					Task baking = new Task(() => fade.Bake((side, look) => sheets[side][look]));
+					while (!baking.Done) yield return null;
+					if (hatchA == null || hatchB == null) yield break;
+					if (baking.Error != null) OpenDoorways.Log("couldn't paint the joint: " + baking.Error);
+					else paint = Painted(fade, made);
+				}
+				if (paint != null) linings = painted;
+			}
+
 			joint.Opening = opening;
 			Apply(joint.A, piecesA);
 			Apply(joint.B, piecesB);
-			AddLining(joint.A, linings[0], piecesA);
-			AddLining(joint.B, linings[1], piecesB);
+			AddLining(joint.A, linings[0], piecesA, paint);
+			AddLining(joint.B, linings[1], piecesB, paint);
+			if (made.Count > 0) joint.A.Lining.AddComponent<Paint>().Made = made;
 			HideHatch(joint.A);
 			HideHatch(joint.B);
 			joint.A.View.ForgetDetails();
@@ -1024,12 +1053,12 @@ namespace FreeBuildIVA
 			interior.AddedMeshes.Clear();
 		}
 
-		static void AddLining(Side side, Lining lining, List<Piece> pieces)
+		static void AddLining(Side side, Lining lining, List<Piece> pieces, Material paint)
 		{
 			side.Lining = new GameObject(LiningName);
 			side.Lining.transform.SetParent(side.Interior.Model.transform, false);
 			side.Lining.layer = InteriorLayer;
-			if (lining.Points.Count == 0) return;
+			if (lining.Points.Count == 0 && lining.SolidPoints.Count == 0) return; // (one side of a painted joint is only there to stand on)
 
 			Matrix4x4 toInterior = side.InteriorToJoint.inverse;
 			Vector3[] points = new Vector3[lining.Points.Count], normals = new Vector3[points.Length];
@@ -1055,7 +1084,7 @@ namespace FreeBuildIVA
 			foreach (KeyValuePair<int, List<int>> part in lining.Triangles)
 			{
 				mesh.SetTriangles(part.Value, n);
-				materials[n++] = MaterialFor(part.Key, pieces);
+				materials[n++] = part.Key == Lining.FadeLook ? paint : MaterialFor(part.Key, pieces);
 			}
 			mesh.RecalculateBounds();
 			side.Lining.AddComponent<MeshFilter>().sharedMesh = mesh;
@@ -1085,6 +1114,41 @@ namespace FreeBuildIVA
 				if (frame.HasProperty("_Shininess")) frame.SetFloat("_Shininess", 0.3f);
 				return frame;
 			}
+		}
+
+		static Dictionary<int, Sheet> ReadSheets(IEnumerable<int> looks, List<Piece> pieces)
+		{
+			Dictionary<int, Sheet> sheets = new Dictionary<int, Sheet>();
+			foreach (int look in looks)
+			{
+				Sheet sheet = TextureReader.ReadSheet(MaterialFor(look, pieces));
+				if (sheet == null) return null;
+				sheets.Add(look, sheet);
+			}
+			return sheets;
+		}
+
+		static Material Painted(Fade fade, List<UnityEngine.Object> made)
+		{
+			Shader shader = Shader.Find(fade.Glow != null ? "KSP/Emissive/Diffuse" : "KSP/Diffuse");
+			if (shader == null) return null;
+			Material material = new Material(shader) { name = "FreeBuildIVA paint", mainTexture = PictureFrom(fade.Colours, fade, made) };
+			made.Add(material);
+			if (fade.Glow != null)
+			{
+				material.SetTexture("_Emissive", PictureFrom(fade.Glow, fade, made));
+				material.SetColor("_EmissiveColor", new Color(1, 1, 1, 1));
+			}
+			return material;
+		}
+
+		static Texture2D PictureFrom(Color32[] colours, Fade fade, List<UnityEngine.Object> made)
+		{
+			Texture2D texture = new Texture2D(fade.Width, fade.Height, TextureFormat.RGBA32, true) { name = "FreeBuildIVA paint", wrapMode = TextureWrapMode.Clamp, anisoLevel = 4 };
+			made.Add(texture);
+			texture.SetPixels32(colours);
+			texture.Apply(true, true);
+			return texture;
 		}
 
 		static Material MaterialFor(int look, List<Piece> pieces)

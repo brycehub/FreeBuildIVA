@@ -1281,7 +1281,7 @@ namespace FreeBuildIVA
 		// ---- from one shape to another ----
 
 		// "pictureOf" gives the texture of a surface, to see which of the two cabins' surfaces can be carried on best
-		public static Lining[] Make(Taper taper, EndView a, EndView b, List<Segment> outlineA, List<Segment> outlineB, Func<Segment, Picture> pictureOf)
+		public static Lining[] Make(Taper taper, EndView a, EndView b, List<Segment> outlineA, List<Segment> outlineB, Func<Segment, Picture> pictureOf, Fade fade = null)
 		{
 			const int Floor = 0, Ceiling = 1, Walls = 2; // walls each go by themselves
 			const float Narrow = 0.03f;
@@ -1335,12 +1335,16 @@ namespace FreeBuildIVA
 				int side = rough[0][groups[i]] < rough[1][groups[i]] ? 0 : 1;
 				Vector3[] p = panels[i];
 				Vector3 n0 = SmoothNormal(panels, facing, groups, i, 0), n1 = SmoothNormal(panels, facing, groups, i, 1);
-				if (side == 0) linings[0].AddSlant(looks[i][0], p[0], p[1], p[2], p[3], facing[i], n0, n1);
+				if (fade != null) linings[0].AddFade(fade, i, p, facing[i], new[] { Outwards(panels, i, 0), Outwards(panels, i + 1, 0), Outwards(panels, i, 2), Outwards(panels, i + 1, 2) });
+				else if (side == 0) linings[0].AddSlant(looks[i][0], p[0], p[1], p[2], p[3], facing[i], n0, n1);
 				else linings[1].AddSlant(looks[i][1], p[2], p[3], p[0], p[1], facing[i], n0, n1);
 
-				// a band around each end, in case there's a hairline crack where it starts
-				linings[0].AddBand(looks[i][0], p[0], p[1], facing[i], -a.Outward);
-				linings[1].AddBand(looks[i][1], p[2], p[3], facing[i], -b.Outward);
+				// a band around each end, in case there's a hairline crack where it starts. (Painted ones have their own.)
+				if (fade == null)
+				{
+					linings[0].AddBand(looks[i][0], p[0], p[1], facing[i], -a.Outward);
+					linings[1].AddBand(looks[i][1], p[2], p[3], facing[i], -b.Outward);
+				}
 
 				Vector3 deeperA = new Vector3(0, 0, -a.Outward * SolidOverlap), deeperB = new Vector3(0, 0, -b.Outward * SolidOverlap);
 				linings[0].AddSolid(p[0] + deeperA, p[1] + deeperA, p[0], p[1], facing[i]);
@@ -1348,6 +1352,92 @@ namespace FreeBuildIVA
 				linings[1].AddSolid(p[2], p[3], p[2] + deeperB, p[3] + deeperB, facing[i]);
 			}
 			return linings;
+		}
+
+		// The panels go from one cabin's edge to the other's: two corners at the first one, then two at the other
+		public static Fade Trace(Taper taper, EndView a, EndView b, Func<int, float, List<Segment>> slice)
+		{
+			const float Short = 0.004f; // too short to tell which way it faces
+			int count = taper.Ribs.Count;
+			float z0 = a.SliceDepth * a.Outward, z1 = b.SliceDepth * b.Outward;
+			Vector3[][] panels = new Vector3[count][];
+			Vector2[][] inwards = new Vector2[count][];
+			for (int i = 0; i < count; ++i)
+			{
+				Taper.Rib one = taper.Ribs[i], two = taper.Ribs[(i + 1) % count];
+				panels[i] = new[] { new Vector3(one.A.x, one.A.y, z0), new Vector3(two.A.x, two.A.y, z0), new Vector3(one.B.x, one.B.y, z1), new Vector3(two.B.x, two.B.y, z1) };
+				Vector2 alongA = two.A - one.A, alongB = two.B - one.B, both = alongA + alongB;
+				if (alongA.magnitude < Short) alongA = both;
+				if (alongB.magnitude < Short) alongB = both;
+				inwards[i] = new[] { new Vector2(-alongA.y, alongA.x).normalized, new Vector2(-alongB.y, alongB.x).normalized };
+			}
+			return Fade.Trace(panels, inwards, slice);
+		}
+
+		public const int FadeLook = -3; // painted for this joint, see Fade.cs
+
+		// Behind the corner where a panel starts, as far as it takes to be one metre behind both the panels there. "end" is 0 for
+		// the first cabin's side and 2 for the other's.
+		static Vector2 Outwards(Vector3[][] panels, int i, int end)
+		{
+			const float Short = 0.002f;
+			int count = panels.Length;
+			Vector2 before = Vector2.zero, after = Vector2.zero;
+			for (int n = 0; n < count && after == Vector2.zero; ++n)
+			{
+				Vector3[] p = panels[(i + n) % count];
+				Vector2 along = p[end + 1] - p[end];
+				if (along.magnitude > Short) after = new Vector2(along.y, -along.x).normalized;
+			}
+			for (int n = 1; n <= count && before == Vector2.zero; ++n)
+			{
+				Vector3[] p = panels[((i - n) % count + count) % count];
+				Vector2 along = p[end + 1] - p[end];
+				if (along.magnitude > Short) before = new Vector2(along.y, -along.x).normalized;
+			}
+			Vector2 both = (before + after).normalized;
+			return both * (1 / Math.Max(0.4f, both.x * after.x + both.y * after.y));
+		}
+
+		// The two never fit to the last millimetre, and daylight would come through. So there's more at both ends, all of it out of
+		// sight: a lip that goes on behind the cabin's own wall, a rim that stands out from the edge, and a tiny step inwards.
+		void AddFade(Fade fade, int panel, Vector3[] p, Vector3 facing, Vector2[] behind)
+		{
+			const float Wide = 0.15f, Step = 0.0015f;
+			const int Long = 8;
+			int across = Math.Max(1, (int)Math.Ceiling(Math.Max((p[1] - p[0]).magnitude, (p[3] - p[2]).magnitude) / Wide));
+			for (int i = 0; i < across; ++i)
+			{
+				float s0 = i / (float)across, s1 = (i + 1) / (float)across;
+				for (int j = 0; j < Long; ++j) AddPatch(fade, panel, p, behind, s0, s1, j / (float)Long, (j + 1) / (float)Long, Vector2.zero, Vector2.zero, facing);
+				for (int end = 0; end < 2; ++end)
+				{
+					float toCabin = (p[0].z < p[2].z) == (end == 0) ? -1 : 1;
+					AddPatch(fade, panel, p, behind, s0, s1, end, end, Vector2.zero, new Vector2(0.004f, 0.012f * toCabin), facing);
+					AddPatch(fade, panel, p, behind, s0, s1, end, end, new Vector2(0, -Step * toCabin), new Vector2(0.035f, -Step * toCabin), new Vector3(0, 0, toCabin));
+					AddPatch(fade, panel, p, behind, s0, s1, end, end, Vector2.zero, new Vector2(-Step, 0), new Vector3(0, 0, -toCabin));
+				}
+			}
+		}
+
+		// From s0 to s1 along the wall, from far0 to far1 towards the other cabin. The offsets are how far behind the surface, and how far along z.
+		void AddPatch(Fade fade, int panel, Vector3[] p, Vector2[] behind, float s0, float s1, float far0, float far1, Vector2 offset0, Vector2 offset1, Vector3 facing)
+		{
+			int first = Points.Count;
+			for (int n = 0; n < 4; ++n)
+			{
+				float s = n % 2 == 0 ? s0 : s1, far = n < 2 ? far0 : far1;
+				Vector2 offset = n < 2 ? offset0 : offset1, uv;
+				Vector3 a = p[0] * (1 - s) + p[1] * s, b = p[2] * (1 - s) + p[3] * s, normal;
+				int end = far < 0.5f ? 0 : 2;
+				Vector2 outwards = (behind[end] * (1 - s) + behind[end + 1] * s) * offset.x;
+				fade.Corner(panel, s, far, out uv, out normal);
+				Points.Add(a * (1 - far) + b * far + new Vector3(outwards.x, outwards.y, offset.y));
+				Normals.Add(normal);
+				UV.Add(uv);
+				Light.Add(Vector2.zero);
+			}
+			Quad(Points, TrianglesFor(FadeLook), first, facing);
 		}
 
 		// The floor and the ceiling are lit as one surface. By themselves, narrow panels in a corner would show up as dark wedges.
