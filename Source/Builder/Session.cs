@@ -375,7 +375,7 @@ namespace FreeBuildIVA.Builder
 		public void SetWay(Way way, int state)
 		{
 			int before = way.State;
-			if (state == Way.NoWall && !Settings.WallRemoval) return;
+			if (state == Way.NoWall && !way.CanLoseWall) return;
 			if (state == before || !way.A.IsReady || !way.B.IsReady) return;
 			Step step = new Step { Way = way, WayBefore = way.Choice, WayAfter = state, SideBefore = way.DoorSide, SideAfter = way.DoorSide };
 			way.IsAjar = false;
@@ -510,12 +510,11 @@ namespace FreeBuildIVA.Builder
 			foreach (Way way in ways)
 			{
 				if (way.A != room && way.B != room) continue;
-				if (way.At(room).Prop != null && hit.collider.transform.IsChildOf(way.At(room).Prop)) return way.State != Way.Closed && !Settings.WallRemoval ? null : way; // with the door gone there's nothing more to take out
+				if (way.At(room).Prop != null && hit.collider.transform.IsChildOf(way.At(room).Prop)) return way.State != Way.Closed && !way.CanLoseWall ? null : way; // with the door gone there's nothing more to take out
 			}
-			if (!Settings.WallRemoval) return null;
 			foreach (Way way in ways)
 			{
-				if ((way.A != room && way.B != room) || way.State == Way.NoWall || way.At(room).Prop == null) continue;
+				if ((way.A != room && way.B != room) || way.State == Way.NoWall || !way.CanLoseWall || way.At(room).Prop == null) continue;
 				Vector3 outward = way.Outward(room), from = at - room.Root.InverseTransformPoint(way.At(room).Prop.position);
 				float deep = Vector3.Dot(from, outward);
 				if (Vector3.Dot(normal, outward) > -0.7f || Mathf.Abs(deep) > 0.35f || (from - outward * deep).magnitude > 2.6f) continue;

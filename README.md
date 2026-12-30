@@ -3,10 +3,10 @@
 Build the inside of your ships in Kerbal Space Program.
 
 - **A VAB for interiors.** Place, move, turn and remove seats, furniture, floors, walls, ladders and flags in any cabin, in the hangar or in flight.
-- **Cabins that join up.** Take out the door between two connected parts. As an experimental option the whole wall can go too, and the floor, walls and ceiling carry straight on into the next one.
+- **Cabins that join up.** Take out the door between two connected parts. Between Mk2 or Mk3 cabins the whole wall can go too, and the floor, walls and ceiling carry straight on into the next one.
 - **Walk through it.** It's built on [FreeIva](https://github.com/FirstPersonKSP/FreeIva), so you can get out of your seat and use everything you built.
 
-![The wall between a Mk2 cockpit and its crew cabin, taken out with wallRemoval switched on](docs/no-wall.jpg)
+![The wall between a Mk2 cockpit and its crew cabin, taken out](docs/no-wall.jpg)
 
 | | |
 |---|---|
@@ -65,7 +65,7 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 | Esc | cancel, or finish |
 
 **Doors, walls and exits** stay until you take them out, in the Doorways box on the right:
-- To another cabin: door or no door, and no wall if you set `wallRemoval = true` in `Settings.cfg` (experimental, off by default: some pairs of cabins get ragged edges, gaps or a step in the floor). A doorway has one door, and you pick which way it opens.
+- To another cabin: door or no door, and no wall between the stock Mk2 cabins and between the stock Mk3 ones. In `Settings.cfg` you can add other parts, or allow it everywhere with `wallRemoval = true` (experimental: some pairs of cabins get ragged edges, gaps or a step in the floor). A doorway has one door, and you pick which way it opens.
 - Adapters, decouplers and fuel tanks between two cabins work too. FreeIva starts most fuel tanks as Blocked: right-click them in the hangar and set FreeIva to Passable first.
 - The flexible ports of [Flexible Docking](https://github.com/DMagic1/KSP_Flexible_Docking) have a tunnel inside that bends along with them.
 - To the outside: exit or no exit. The hatch goes and the wall closes up.

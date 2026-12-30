@@ -2,8 +2,9 @@
 
 ## 0.15.0
 
-- Taking out whole walls between cabins is an experimental option now, and it's off: it works well between some cabins and leaves ragged edges or gaps between others. Set `wallRemoval = true` in `Settings.cfg` to get the "No wall" button back. Doors can always come out.
-- Ships where you took out walls have those walls back while it's off, with an open doorway in them. They remember it: switch it on and the walls are gone again.
+- Whole walls can only come out between the stock Mk2 cockpits and crew cabin, and between the Mk3 cockpit and passenger module. Those go together well. `wallRemovalBetween` in `Settings.cfg` lists them, and you can add your own.
+- Between all other cabins it's an experimental option now, and it's off: it leaves ragged edges or gaps between some. Set `wallRemoval = true` to get the "No wall" button everywhere. Doors can always come out.
+- Where you took out a wall that isn't allowed any more, it's back, with an open doorway in it. The ship remembers it: allow it and the wall is gone again.
 
 ## 0.14.3
 

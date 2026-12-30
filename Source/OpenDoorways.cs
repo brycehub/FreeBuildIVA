@@ -294,7 +294,7 @@ namespace FreeBuildIVA
 			try
 			{
 				int choice = Ask(hatch, other);
-				return choice == NoWall && !Builder.Settings.WallRemoval ? NoDoor : choice;
+				return choice == NoWall && !Builder.Settings.MayRemoveWall(hatch.part, other.part) ? NoDoor : choice;
 			}
 			catch (Exception e)
 			{

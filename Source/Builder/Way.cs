@@ -25,7 +25,7 @@ namespace FreeBuildIVA.Builder
 			{
 				int state = Between(A.Ways, HatchA.Key, B.Ways, HatchB.Key);
 				if (state < 0) state = Usual;
-				return state == NoWall && !Settings.WallRemoval ? NoDoor : state;
+				return state == NoWall && !CanLoseWall ? NoDoor : state;
 			}
 			set
 			{
@@ -35,7 +35,9 @@ namespace FreeBuildIVA.Builder
 			}
 		}
 
-		// What the player chose, or -1 if they never did. Also "no wall" while that's switched off, so it isn't lost.
+		public bool CanLoseWall { get { return Settings.MayRemoveWall(A.Part, B.Part); } }
+
+		// What the player chose, or -1 if they never did. Also "no wall" where the settings don't allow it, so it isn't lost.
 		public int Choice { get { return Between(A.Ways, HatchA.Key, B.Ways, HatchB.Key); } }
 
 		public bool IsDecided { get { return A.Ways.ContainsKey(HatchA.Key) || B.Ways.ContainsKey(HatchB.Key) || A.Doors.ContainsKey(HatchA.Key) || B.Doors.ContainsKey(HatchB.Key); } }

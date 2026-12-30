@@ -686,7 +686,7 @@ namespace FreeBuildIVA.Builder
 				row.Exit = isExit ? exits[i - ways.Count] : null;
 				row.Way = isExit ? null : ways[i];
 				string port = isExit ? session.PortAt(here, row.Exit) : null, blocker = isExit && port == null ? session.BlockerAt(here, row.Exit) : null;
-				bool hasThird = !isExit && Settings.WallRemoval;
+				bool hasThird = !isExit && ways[i].CanLoseWall;
 				if (row.Buttons[2].gameObject.activeSelf != hasThird) row.Buttons[2].gameObject.SetActive(hasThird);
 				for (int s = 0; s < 2; ++s)
 				{
