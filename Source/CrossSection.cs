@@ -1355,7 +1355,7 @@ namespace FreeBuildIVA
 		}
 
 		// The panels go from one cabin's edge to the other's: two corners at the first one, then two at the other
-		public static Fade Trace(Taper taper, EndView a, EndView b, Func<int, float, List<Segment>> slice)
+		public static Fade Trace(Taper taper, EndView a, EndView b, Func<int, float, List<Segment>> slice, Func<int, int, Picture> pictureOf)
 		{
 			const float Short = 0.004f; // too short to tell which way it faces
 			int count = taper.Ribs.Count;
@@ -1371,7 +1371,7 @@ namespace FreeBuildIVA
 				if (alongB.magnitude < Short) alongB = both;
 				inwards[i] = new[] { new Vector2(-alongA.y, alongA.x).normalized, new Vector2(-alongB.y, alongB.x).normalized };
 			}
-			return Fade.Trace(panels, inwards, slice);
+			return Fade.Trace(panels, inwards, slice, pictureOf);
 		}
 
 		public const int FadeLook = -3; // painted for this joint, see Fade.cs
@@ -1416,7 +1416,58 @@ namespace FreeBuildIVA
 					AddPatch(fade, panel, p, behind, s0, s1, end, end, Vector2.zero, new Vector2(0.004f, 0.012f * toCabin), facing);
 					AddPatch(fade, panel, p, behind, s0, s1, end, end, new Vector2(0, -Step * toCabin), new Vector2(0.035f, -Step * toCabin), new Vector3(0, 0, toCabin));
 					AddPatch(fade, panel, p, behind, s0, s1, end, end, Vector2.zero, new Vector2(-Step, 0), new Vector3(0, 0, -toCabin));
+					float over = fade.Over(panel, end);
+					int rows = (int)Math.Ceiling(over / 0.05f);
+					for (int j = 0; j < rows; ++j) AddOver(fade, panel, end, s0, s1, over * j / rows, over * (j + 1) / rows, p[end * 2].z, toCabin);
 				}
+			}
+			AddShade(p, behind);
+		}
+
+		// Paint on the cabin's own wall
+		void AddOver(Fade fade, int panel, int side, float s0, float s1, float into0, float into1, float z, float toCabin)
+		{
+			const float Thick = 0.0015f;
+			int first = Points.Count;
+			Vector2 face = Vector2.zero;
+			for (int n = 0; n < 4; ++n)
+			{
+				Vector2 at, uv;
+				Vector3 normal;
+				float into = n < 2 ? into0 : into1;
+				fade.OnWall(panel, n % 2 == 0 ? s0 : s1, side, into, out at, out face, out uv, out normal);
+				Points.Add(new Vector3(at.x + face.x * Thick, at.y + face.y * Thick, z + toCabin * into));
+				Normals.Add(normal);
+				UV.Add(uv);
+				Light.Add(Vector2.zero);
+			}
+			Quad(Points, TrianglesFor(FadeLook), first, new Vector3(face.x, face.y, 0));
+		}
+
+		// Keeps the sun out: a surface behind the painted one that only casts a shadow, and goes on a bit behind both cabins' walls
+		public readonly List<Vector3> ShadePoints = new List<Vector3>();
+		public readonly List<int> ShadeTriangles = new List<int>();
+
+		void AddShade(Vector3[] p, Vector2[] behind)
+		{
+			const float Behind = 0.015f, Touching = 0.002f, On = 0.03f, Out = 0.1f; // the ends stand out: what keeps the sun out of the cabins themselves is a bit further out
+			float on = p[0].z < p[2].z ? -On : On;
+			int first = ShadePoints.Count;
+			for (int i = 0; i < 6; ++i)
+			{
+				for (int n = 0; n < 2; ++n)
+				{
+					int corner = (i < 3 ? 0 : 2) + n;
+					float far = i == 0 || i == 5 ? Out : i == 1 || i == 4 ? Touching : Behind;
+					ShadePoints.Add(p[corner] + new Vector3(behind[corner].x * far, behind[corner].y * far, i < 2 ? on : i > 3 ? -on : 0));
+				}
+			}
+			Vector3 away = new Vector3(behind[0].x + behind[1].x, behind[0].y + behind[1].y, 0);
+			for (int i = 0; i < 5; ++i)
+			{
+				Vector3 facing = i == 0 || i == 4 ? Vector3.forward : away;
+				Quad(ShadePoints, ShadeTriangles, first + 2 * i, facing); // from both sides
+				Quad(ShadePoints, ShadeTriangles, first + 2 * i, facing * -1);
 			}
 		}
 

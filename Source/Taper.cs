@@ -68,13 +68,13 @@ namespace FreeBuildIVA
 			foreach (Corner one in corners[0])
 			{
 				float other = one.Partner != null ? one.Partner.Angle : byBends ? Across(corners[0], one.Angle) : one.Angle;
-				ribs.Add(new KeyValuePair<float, Rib>(one.Angle + Turn(one.Angle, other) / 2, new Rib { A = one.At, B = one.Partner != null ? one.Partner.At : EdgeAt(corners[1], other) }));
+				ribs.Add(new KeyValuePair<float, Rib>(Turn(0, one.Angle + Turn(one.Angle, other) / 2), new Rib { A = one.At, B = one.Partner != null ? one.Partner.At : EdgeAt(corners[1], other) }));
 			}
 			foreach (Corner two in corners[1])
 			{
 				if (two.Partner != null) continue;
 				float other = byBends ? Across(corners[1], two.Angle) : two.Angle;
-				ribs.Add(new KeyValuePair<float, Rib>(two.Angle + Turn(two.Angle, other) / 2, new Rib { A = EdgeAt(corners[0], other), B = two.At }));
+				ribs.Add(new KeyValuePair<float, Rib>(Turn(0, two.Angle + Turn(two.Angle, other) / 2), new Rib { A = EdgeAt(corners[0], other), B = two.At }));
 			}
 			ribs.Sort((p, q) => p.Key.CompareTo(q.Key));
 

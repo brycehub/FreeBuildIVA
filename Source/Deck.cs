@@ -209,7 +209,13 @@ namespace FreeBuildIVA
 		// Which way is up in there, seen from the join. Nothing if nobody can tell, or if that's along the join.
 		static Vector2 UpAt(Side side, Matrix4x4 worldToJoint)
 		{
-			InternalModel model = side.Hatch.internalModel;
+			Vector2 flat = worldToJoint.MultiplyVector(UpOf(side.Hatch.internalModel)).normalized;
+			return flat.magnitude < 0.9f ? Vector2.zero : flat.normalized;
+		}
+
+		// In the world, by how kerbals sit in there. Zero if nobody can tell.
+		static Vector3 UpOf(InternalModel model)
+		{
 			Builder.Room room = Builder.Room.Of(model);
 			Vector3 up = Vector3.zero;
 			if (room != null) up = room.Root.TransformDirection(room.Up);
@@ -218,9 +224,7 @@ namespace FreeBuildIVA
 				Transform point = seat == null ? null : Builder.Room.PointOf(seat, model.transform);
 				if (point != null) up += point.up;
 			}
-			up = worldToJoint.MultiplyVector(up).normalized;
-			Vector2 flat = up;
-			return flat.magnitude < 0.9f ? Vector2.zero : flat.normalized;
+			return up.normalized;
 		}
 	}
 }

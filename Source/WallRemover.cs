@@ -234,7 +234,7 @@ namespace FreeBuildIVA
 			}
 
 			Vector3 a = hatchA.transform.position, b = hatchB.transform.position;
-			Vector3 up = Math.Abs(Vector3.Dot(axis, Vector3.up)) > 0.9f ? Vector3.forward : Vector3.up;
+			Vector3 up = UpFor(hatchA, axis);
 			Matrix4x4 worldToJoint = Matrix4x4.TRS((a + b) * 0.5f, Quaternion.LookRotation(axis, up), Vector3.one).inverse;
 			float hatchDepth = -0.5f * Vector3.Dot(b - a, axis);
 
@@ -306,9 +306,13 @@ namespace FreeBuildIVA
 					sizes += ", tapered from " + a1.SliceDepth.ToString("0.00") + " to " + b1.SliceDepth.ToString("0.00");
 					linings = Lining.Make(taper, a1, b1, outlineA, outlineB, line => PictureOf(line.Look, line.Side == 0 ? piecesA : piecesB));
 					if (Debugging) foreach (Taper.Rib rib in taper.Ribs) DebugText += string.Format("rib {0:0.0000},{1:0.0000} to {2:0.0000},{3:0.0000}\n", rib.A.x, rib.A.y, rib.B.x, rib.B.y);
-					fade = Lining.Trace(taper, a1, b1, (side, into) => side == 0 ? PlainOutline(0, a1, a1.SliceDepth - into, piecesA) : PlainOutline(1, b1, b1.SliceDepth - into, piecesB));
+					fade = Lining.Trace(taper, a1, b1, (side, into) => side == 0 ? PlainOutline(0, a1, a1.SliceDepth - into, piecesA) : PlainOutline(1, b1, b1.SliceDepth - into, piecesB), (side, look) => PictureOf(look, side == 0 ? piecesA : piecesB));
 					if (fade == null) sizes += ", nothing to paint it with";
-					else painted = Lining.Make(taper, a1, b1, outlineA, outlineB, line => PictureOf(line.Look, line.Side == 0 ? piecesA : piecesB), fade);
+					else
+					{
+						if (fade.Padded > 0) sizes += ", padding on " + fade.Padded + " panels";
+						painted = Lining.Make(taper, a1, b1, outlineA, outlineB, line => PictureOf(line.Look, line.Side == 0 ? piecesA : piecesB), fade);
+					}
 					joint.A.Region = taper.Shapes[0];
 					joint.B.Region = taper.Shapes[1];
 					CutAll(piecesA, found, a1, outlineA, joint.A.Region);
@@ -365,6 +369,7 @@ namespace FreeBuildIVA
 					else paint = Painted(fade, made);
 				}
 				if (paint != null) linings = painted;
+				if (paint != null) reason += ", painted";
 			}
 
 			joint.Opening = opening;
@@ -378,6 +383,20 @@ namespace FreeBuildIVA
 			joint.A.View.ForgetDetails();
 			joint.B.View.ForgetDetails();
 			OpenDoorways.Log("wall removed between " + name + ": " + reason);
+		}
+
+		// Which way is up at a joint. How the ship is turned in the world may not make a difference: the same two cabins have to
+		// come out the same in the hangar, on the runway and in orbit.
+		static Vector3 UpFor(FreeIvaHatch hatch, Vector3 axis)
+		{
+			Transform root = hatch.internalModel.transform;
+			Vector3 up = UpOf(hatch.internalModel), best = root.up;
+			foreach (Vector3 way in new[] { root.up, -root.up, root.forward, -root.forward, root.right, -root.right })
+			{
+				if (Vector3.Dot(way, up) > Vector3.Dot(best, up) + 0.01f) best = way;
+			}
+			if (Math.Abs(Vector3.Dot(best, axis)) < 0.7f) return best;
+			return Math.Abs(Vector3.Dot(root.up, axis)) > 0.7f ? root.right : root.up;
 		}
 
 		// Puts an interior back to normal, then cuts it again for the joints it still has
@@ -1071,6 +1090,40 @@ namespace FreeBuildIVA
 				tangents[i] = new Vector4(along.x, along.y, along.z, 1);
 			}
 
+			// what's painted doesn't cast a shadow: the sun would draw stripes on it where it only just touches it
+			AddLook(side.Lining, lining, points, normals, tangents, look => look != Lining.FadeLook, look => MaterialFor(look, pieces));
+			if (paint != null && lining.Triangles.ContainsKey(Lining.FadeLook))
+			{
+				GameObject painted = AddPart(side.Lining, "paint");
+				AddLook(painted, lining, points, normals, tangents, look => look == Lining.FadeLook, look => paint).shadowCastingMode = ShadowCastingMode.Off;
+				GameObject shade = AddPart(side.Lining, "shade");
+				Mesh dark = new Mesh { name = LiningName };
+				dark.vertices = lining.ShadePoints.ConvertAll(p => toInterior.MultiplyPoint3x4(p)).ToArray();
+				dark.triangles = lining.ShadeTriangles.ToArray();
+				dark.RecalculateBounds();
+				shade.AddComponent<MeshFilter>().sharedMesh = dark;
+				MeshRenderer renderer = shade.AddComponent<MeshRenderer>();
+				renderer.sharedMaterials = new[] { paint };
+				renderer.shadowCastingMode = ShadowCastingMode.ShadowsOnly;
+			}
+
+			Mesh solid = new Mesh { name = LiningName };
+			solid.vertices = lining.SolidPoints.ConvertAll(p => toInterior.MultiplyPoint3x4(p)).ToArray();
+			solid.triangles = lining.SolidTriangles.ToArray();
+			solid.RecalculateBounds();
+			AddCollider(side.Lining.transform, solid, new List<GameObject>());
+		}
+
+		static GameObject AddPart(GameObject lining, string name)
+		{
+			GameObject part = new GameObject(LiningName + " " + name);
+			part.transform.SetParent(lining.transform, false);
+			part.layer = lining.layer;
+			return part;
+		}
+
+		static MeshRenderer AddLook(GameObject to, Lining lining, Vector3[] points, Vector3[] normals, Vector4[] tangents, Func<int, bool> wanted, Func<int, Material> materialOf)
+		{
 			Mesh mesh = new Mesh { name = LiningName };
 			if (points.Length > 65000) mesh.indexFormat = IndexFormat.UInt32;
 			mesh.vertices = points;
@@ -1078,23 +1131,20 @@ namespace FreeBuildIVA
 			mesh.tangents = tangents;
 			mesh.uv = lining.UV.ToArray();
 			mesh.uv2 = lining.Light.ToArray();
-			mesh.subMeshCount = lining.Triangles.Count;
-			Material[] materials = new Material[lining.Triangles.Count];
-			int n = 0;
-			foreach (KeyValuePair<int, List<int>> part in lining.Triangles)
+			List<int> looks = new List<int>();
+			foreach (int look in lining.Triangles.Keys) if (wanted(look)) looks.Add(look);
+			mesh.subMeshCount = looks.Count;
+			Material[] materials = new Material[looks.Count];
+			for (int n = 0; n < looks.Count; ++n)
 			{
-				mesh.SetTriangles(part.Value, n);
-				materials[n++] = part.Key == Lining.FadeLook ? paint : MaterialFor(part.Key, pieces);
+				mesh.SetTriangles(lining.Triangles[looks[n]], n);
+				materials[n] = materialOf(looks[n]);
 			}
 			mesh.RecalculateBounds();
-			side.Lining.AddComponent<MeshFilter>().sharedMesh = mesh;
-			side.Lining.AddComponent<MeshRenderer>().sharedMaterials = materials;
-
-			Mesh solid = new Mesh { name = LiningName };
-			solid.vertices = lining.SolidPoints.ConvertAll(p => toInterior.MultiplyPoint3x4(p)).ToArray();
-			solid.triangles = lining.SolidTriangles.ToArray();
-			solid.RecalculateBounds();
-			AddCollider(side.Lining.transform, solid, new List<GameObject>());
+			to.AddComponent<MeshFilter>().sharedMesh = mesh;
+			MeshRenderer renderer = to.AddComponent<MeshRenderer>();
+			renderer.sharedMaterials = materials;
+			return renderer;
 		}
 
 		static Material frame;
