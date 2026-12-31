@@ -80,7 +80,7 @@ namespace FreeBuildIVA
 		{
 			foreach (Part part in vessel.parts)
 			{
-				if (part.internalModel == null || !part.internalModel.gameObject.activeInHierarchy || Domes.IsDome(part.internalModel)) continue; // (domes clear their own)
+				if (part.internalModel == null || !part.internalModel.gameObject.activeInHierarchy || Domes.ClearsPassages(part.internalModel)) continue;
 				foreach (FreeIvaHatch hatch in HatchesIn(part))
 				{
 					FreeIvaHatch other = hatch.ConnectedHatch;
@@ -447,7 +447,7 @@ namespace FreeBuildIVA
 
 		const float FarApart = 0.7f;
 		readonly List<Transform> loaned = new List<Transform>();
-		static readonly FieldInfo handlesField = typeof(FreeIvaHatch).GetField("m_handleTransforms", BindingFlags.Instance | BindingFlags.NonPublic);
+		internal static readonly FieldInfo handlesField = typeof(FreeIvaHatch).GetField("m_handleTransforms", BindingFlags.Instance | BindingFlags.NonPublic);
 		static readonly Dictionary<Transform, FreeIvaHatch> lent = new Dictionary<Transform, FreeIvaHatch>(); // handles, and the hatch they work now
 
 		void FindPiecesToHide()

@@ -27,12 +27,13 @@ namespace FreeBuildIVA.Builder
 		}
 
 		// (the game only takes methods of an object here, not static ones)
-		void OnPartsKnown() { DeviceParts.Prepare(); Domes.FurnishDeck(); }
+		void OnPartsKnown() { DeviceParts.Prepare(); Domes.FurnishDeck(); HubDoor.Open(); }
 		void OnOptionsClosed() { Cheats.Forget(); }
 
 		void OnSceneReady(GameScenes scene)
 		{
 			Domes.FurnishDeck();
+			HubDoor.Open();
 			if (scene == GameScenes.EDITOR && !isFilling) StartCoroutine(FillSoon());
 		}
 

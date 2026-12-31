@@ -72,6 +72,7 @@ namespace FreeBuildIVA
 		}
 
 		static Material sleeveLook;
+		static Material SleeveLook { get { return sleeveLook != null ? sleeveLook : sleeveLook = new Material(Shader.Find("KSP/Diffuse")) { name = "FreeBuildIVA sleeve", color = new Color(0.3f, 0.3f, 0.3f), renderQueue = InternalModuleFreeIva.CURRENT_PART_RENDER_QUEUE }; } } // before FreeIva's mask, which cuts through it
 
 		// How far a door moves to be in the outside of the building
 		static float Out(Door door) { return Doorstep - Vector3.Dot(door.Frame, door.Away); }
@@ -129,8 +130,8 @@ namespace FreeBuildIVA
 		static void FitDoors(InternalModel model, Part part)
 		{
 			ClearMask(model);
-			if (model.internalName == "sspx-dome-habitation-5-1-iva")
-				foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(true)) if (string.IsNullOrEmpty(hatch.attachNodeId) && hatch.name.Contains("NF_HTCH_IVA_Cabin")) SlidingDoor.Add(hatch);
+			if (model.internalName == ChairCabin) SlideDoors(model, part);
+			if (model.internalName == Demeter) LineGates(model);
 			foreach (FreeIvaHatch hatch in SidesOf(model))
 			{
 				string key = model.internalName + "|" + hatch.attachNodeId;
@@ -150,7 +151,7 @@ namespace FreeBuildIVA
 			}
 
 			int number = 0;
-			foreach (Door door in DoorsOf(model))
+			if (model.internalName != Demeter) foreach (Door door in DoorsOf(model))
 			{
 				if (door.HasTunnel) continue;
 				foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(true))
@@ -171,9 +172,8 @@ namespace FreeBuildIVA
 					made[key] = sleeve = Strip("sleeve", inner, outer, at => room + line * Vector3.Dot(at - room, line) - at);
 					made[key + " edge"] = edge = Strip("sleeve edge", inner, around, at => -line); // so there's no slit between the sleeve and the room
 				}
-				if (sleeveLook == null) sleeveLook = new Material(Shader.Find("KSP/Diffuse")) { name = "FreeBuildIVA sleeve", color = new Color(0.3f, 0.3f, 0.3f), renderQueue = InternalModuleFreeIva.CURRENT_PART_RENDER_QUEUE }; // before FreeIva's mask, which cuts through it
-				Show(model, Own + " sleeve", sleeve, sleeveLook, 16);
-				Show(model, Own + " sleeve edge", edge, sleeveLook, 16);
+				Show(model, Own + " sleeve", sleeve, SleeveLook, 16);
+				Show(model, Own + " sleeve edge", edge, SleeveLook, 16);
 			}
 
 			Part usual = part == null || part.partInfo == null ? null : part.partInfo.partPrefab;

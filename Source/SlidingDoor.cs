@@ -9,14 +9,13 @@ namespace FreeBuildIVA
 	class SlidingDoor : MonoBehaviour
 	{
 		// in the space of a Station Parts cabin door
-		const float Way = 0.46f, Edge = 0.236f, HandleEdge = 0.21f; // how far it goes, and where the wall begins for the door and for its handle
+		const float Way = 0.46f, Edge = 0.236f; // how far it goes, and where the wall begins
 		const float Swung = 125; // degrees, when it's as good as open
 
 		class Piece
 		{
 			public MeshFilter Filter;
 			public Mesh Whole, Cut;
-			public bool IsHandle;
 		}
 
 		readonly List<Piece> pieces = new List<Piece>();
@@ -33,8 +32,41 @@ namespace FreeBuildIVA
 			slide.door = door;
 			slide.place = door.localPosition;
 			slide.shut = slide.last = door.localRotation;
-			foreach (MeshFilter filter in door.GetComponentsInChildren<MeshFilter>(true))
-				if (filter.sharedMesh != null && filter.sharedMesh.isReadable) slide.pieces.Add(new Piece { Filter = filter, Whole = filter.sharedMesh, IsHandle = filter.name == "handle" });
+			// no handle: there are buttons next to it (see DoorButtons.cs)
+			foreach (Transform part in door.GetComponentsInChildren<Transform>(true)) if (part.name == "handle") part.gameObject.SetActive(false);
+			foreach (MeshFilter filter in door.GetComponentsInChildren<MeshFilter>(false))
+			{
+				if (filter.sharedMesh == null || !filter.sharedMesh.isReadable) continue;
+				slide.pieces.Add(new Piece { Filter = filter, Whole = filter.sharedMesh = Bare(filter.sharedMesh) });
+				BareDoor.Paint(filter.GetComponent<Renderer>());
+			}
+			// the other halves of the hinges are on the frame
+			foreach (MeshFilter filter in hatch.GetComponentsInChildren<MeshFilter>(true))
+			{
+				if (!filter.name.StartsWith("CabinDoorRing") || filter.sharedMesh == null || !filter.sharedMesh.isReadable) continue;
+				filter.sharedMesh = Bare(filter.sharedMesh);
+				BareDoor.Paint(filter.GetComponent<Renderer>());
+			}
+		}
+
+		static readonly Dictionary<Mesh, Mesh> smooth = new Dictionary<Mesh, Mesh>();
+
+		// Only the panel, or the frame: the hinges and the two little knobs of the handle are separate pieces
+		static Mesh Bare(Mesh mesh)
+		{
+			Mesh rest;
+			if (smooth.TryGetValue(mesh, out rest) && rest != null) return rest;
+			if (smooth.ContainsValue(mesh)) return mesh;
+			Vector3[] points = mesh.vertices;
+			HashSet<Vector3Int> extras = new HashSet<Vector3Int>();
+			foreach (List<int> piece in Domes.Loose(points, Builder.Pieces.AllTriangles(mesh)))
+			{
+				Bounds box = new Bounds(points[piece[0]], Vector3.zero);
+				foreach (int corner in piece) box.Encapsulate(points[corner]);
+				if (Mathf.Max(box.size.x, Mathf.Max(box.size.y, box.size.z)) > 0.3f) continue;
+				for (int i = 0; i + 2 < piece.Count; i += 3) extras.Add(new Vector3Int(piece[i], piece[i + 1], piece[i + 2]));
+			}
+			return smooth[mesh] = extras.Count == 0 ? mesh : Domes.Without(mesh, extras);
 		}
 
 		// after the animation had its turn
@@ -59,7 +91,7 @@ namespace FreeBuildIVA
 		{
 			if (piece.Filter == null) return;
 			Mesh old = piece.Cut;
-			piece.Cut = now == 0 ? null : Domes.Cut(piece.Whole, Domes.Within(piece.Filter.transform, transform), new List<List<Plane>> { new List<Plane> { new Plane(Vector3.back, piece.IsHandle ? HandleEdge : Edge) } }, false);
+			piece.Cut = now == 0 ? null : Domes.Cut(piece.Whole, Domes.Within(piece.Filter.transform, transform), new List<List<Plane>> { new List<Plane> { new Plane(Vector3.back, Edge) } }, false);
 			piece.Filter.sharedMesh = piece.Cut ?? piece.Whole;
 			if (old != null) Destroy(old);
 		}

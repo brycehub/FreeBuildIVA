@@ -36,7 +36,12 @@ namespace FreeBuildIVA.Builder
 		public float MirrorTurn, MirrorShift; // where the mirror line is: degrees from the usual one, and how far from the middle
 
 		// Which of the two a point is in
-		public Bounds PartOf(Vector3 at) { return Annex.HasValue && Annex.Value.SqrDistance(at) < Bounds.SqrDistance(at) ? Annex.Value : Bounds; }
+		public Bounds? Walkway; // the cabin with everything under its dome
+		public Bounds PartOf(Vector3 at)
+		{
+			Bounds own = Walkway ?? Bounds;
+			return Annex.HasValue && Annex.Value.SqrDistance(at) < own.SqrDistance(at) ? Annex.Value : own;
+		}
 		public bool IsBelow(Vector3 world) { return Annex.HasValue && Annex.Value.Contains(Root.InverseTransformPoint(world)); }
 		public float DistanceTo(Vector3 at)
 		{
@@ -385,6 +390,7 @@ namespace FreeBuildIVA.Builder
 				if (IsMask(renderer) || !Item.Measure(Root, new[] { renderer.transform }, out size)) continue;
 				if (any) Bounds.Encapsulate(size); else { Bounds = size; any = true; }
 			}
+			if (Domes.IsDome(Model)) Walkway = Domes.Space(Model); // (what's furniture depends on the other one, and that's in saved ships)
 			float limit = Mathf.Min(Pieces.LargestPiece, Longest(Bounds.size) * 0.75f);
 
 			Dictionary<string, int> counts = new Dictionary<string, int>();

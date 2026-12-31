@@ -27,18 +27,32 @@ namespace FreeBuildIVA
 
 		static bool Prefix(KerbalIvaAddon __instance, ref FreeIvaHatch targetedHatch, ref float closestDistance, FreeIvaHatch newHatch)
 		{
-			if (!newHatch.enabled || newHatch == targetedHatch) return false;
+			if (!newHatch.enabled || newHatch == targetedHatch || targetedHatch != null && closestDistance <= 0) return false;
 			float distance = FreeIva.Settings.MaxInteractDistance;
 			bool isAimedAt = false;
 			if (newHatch.HandleTransforms == null || newHatch.HandleTransforms.Length == 0) isAimedAt = __instance.IsTargeted(newHatch.transform, newHatch.transform.position, ref distance);
-			else foreach (Transform handle in newHatch.HandleTransforms) if (handle != null) isAimedAt |= __instance.IsTargeted(newHatch.transform, handle.position, ref distance);
+			else foreach (Transform handle in newHatch.HandleTransforms)
+			{
+				if (handle == null) continue;
+				float most = FreeIva.Settings.MaxInteractDistance;
+				if (Domes.IsPointedAt(handle) && __instance.IsTargeted(newHatch.transform, handle.position, ref most))
+				{
+					targetedHatch = newHatch;
+					closestDistance = 0; // nothing beats this
+					return false;
+				}
+				isAimedAt |= __instance.IsTargeted(newHatch.transform, handle.position, ref distance);
+			}
 			if (!isAimedAt) return false;
-			bool isShut = CanOpen(newHatch), wasShut = targetedHatch != null && CanOpen(targetedHatch);
+			// (an open doorway with a sliding door counts as much as a shut door: there's no door standing around to aim at)
+			bool isShut = CanOpen(newHatch) || IsSliding(newHatch), wasShut = targetedHatch != null && (CanOpen(targetedHatch) || IsSliding(targetedHatch));
 			if (targetedHatch != null && (isShut == wasShut ? distance >= closestDistance : wasShut)) return false;
 			targetedHatch = newHatch;
 			closestDistance = distance;
 			return false;
 		}
+
+		static bool IsSliding(FreeIvaHatch hatch) { return hatch.GetComponent<SlidingDoor>() != null; }
 
 		static bool CanOpen(FreeIvaHatch hatch) { return !hatch.IsOpen && !hatch.DesiredOpen && hatch.GetInteraction() == FreeIvaHatch.Interaction.Open; }
 	}

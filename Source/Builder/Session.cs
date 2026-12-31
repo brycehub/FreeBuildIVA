@@ -179,6 +179,14 @@ namespace FreeBuildIVA.Builder
 					if (Time.realtimeSinceStartup - frame > 0.01f) { yield return null; frame = Time.realtimeSinceStartup; }
 				}
 				foreach (Item item in room.Items) Own(item);
+				foreach (GameObject ground in Domes.Ground(room.Model, room.Part))
+				{
+					ground.layer = PickLayer;
+					pickObjects.Add(ground);
+					surfaces[ground.GetComponent<Collider>()] = room;
+					yield return null;
+					frame = Time.realtimeSinceStartup;
+				}
 				room.IsReady = true;
 				foreach (Way way in ways) if ((way.A == room || way.B == room) && way.A.IsReady && way.B.IsReady && way.State != Way.Closed) ShowWay(way);
 				foreach (Room.HatchInfo exit in Exits(room)) if (PortAt(room, exit) != null) stage.ShowPort(exit, IsPortOpen(room, exit));

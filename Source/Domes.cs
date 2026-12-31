@@ -31,6 +31,7 @@ namespace FreeBuildIVA
 			{ "sspx-dome-greenhouse-5-1-iva", "GreenhouseDomeMask" },
 			{ "sspx-dome-cupola-5-1-iva", "CupolaMask" },
 			{ "FreeIva_sspx-dome-5-1-iva", null },
+			{ Demeter, "GreenhouseBlocker" }, // not a dome, but it has a walkway around its rooms as well
 		};
 		static Material maskLook;
 
@@ -74,7 +75,7 @@ namespace FreeBuildIVA
 		static Mesh Make(InternalModel model, MeshFilter from)
 		{
 			Matrix4x4 toModel = Within(from.transform, model.transform);
-			Mesh cut = Cut(from.sharedMesh, toModel, Openings(model), false);
+			Mesh cut = Cut(from.sharedMesh, toModel, Openings(model), false, model.internalName == Demeter); // (its floor comes up to the doors)
 			Vector3[] points = cut.vertices;
 			for (int i = 0; i < points.Length; ++i) points[i] = toModel.MultiplyPoint3x4(points[i]);
 			int[] triangles = cut.triangles;
@@ -82,6 +83,7 @@ namespace FreeBuildIVA
 			float volume = 0;
 			for (int i = 0; i < triangles.Length; i += 3) volume += Vector3.Dot(points[triangles[i]], Vector3.Cross(points[triangles[i + 1]], points[triangles[i + 2]]));
 			if (volume < 0) Array.Reverse(triangles);
+			if (model.internalName == Demeter) triangles = AlongWalkway(points, triangles);
 			Mesh mesh = new Mesh { name = from.sharedMesh.name + " with doors", vertices = points, triangles = triangles };
 			mesh.RecalculateBounds();
 			UnityEngine.Object.Destroy(cut);
@@ -111,7 +113,8 @@ namespace FreeBuildIVA
 			List<List<Plane>> found;
 			if (openings.TryGetValue(model.internalName, out found)) return found;
 			openings.Add(model.internalName, found = new List<List<Plane>>());
-			foreach (Door door in DoorsOf(model)) found.Add(door.Opening);
+			if (model.internalName == Demeter) found.AddRange(Gates());
+			else foreach (Door door in DoorsOf(model)) found.Add(door.Opening);
 			return found;
 		}
 
@@ -235,11 +238,11 @@ namespace FreeBuildIVA
 		{
 			public Vector3 At, Own, Normal; // At is in the cabin's space
 			public Vector4 Tangent;
-			public Vector2 Look;
+			public Vector2 Look, Light;
 
 			public static Point Between(Point a, Point b, float t)
 			{
-				return new Point { At = Vector3.Lerp(a.At, b.At, t), Own = Vector3.Lerp(a.Own, b.Own, t), Normal = Vector3.Lerp(a.Normal, b.Normal, t), Tangent = Vector4.Lerp(a.Tangent, b.Tangent, t), Look = Vector2.Lerp(a.Look, b.Look, t) };
+				return new Point { At = Vector3.Lerp(a.At, b.At, t), Own = Vector3.Lerp(a.Own, b.Own, t), Normal = Vector3.Lerp(a.Normal, b.Normal, t), Tangent = Vector4.Lerp(a.Tangent, b.Tangent, t), Look = Vector2.Lerp(a.Look, b.Look, t), Light = Vector2.Lerp(a.Light, b.Light, t) };
 			}
 		}
 
@@ -248,9 +251,9 @@ namespace FreeBuildIVA
 		{
 			List<Vector3> points = new List<Vector3>(mesh.vertices), normals = new List<Vector3>(mesh.normals), at = new List<Vector3>();
 			List<Vector4> tangents = new List<Vector4>(mesh.tangents);
-			List<Vector2> looks = new List<Vector2>(mesh.uv);
+			List<Vector2> looks = new List<Vector2>(mesh.uv), lights = new List<Vector2>(mesh.uv2);
 			foreach (Vector3 point in points) at.Add(toModel.MultiplyPoint3x4(point));
-			bool hasNormals = normals.Count == points.Count, hasTangents = tangents.Count == points.Count, hasLooks = looks.Count == points.Count;
+			bool hasNormals = normals.Count == points.Count, hasTangents = tangents.Count == points.Count, hasLooks = looks.Count == points.Count, hasLights = lights.Count == points.Count;
 			List<int>[] kept = new List<int>[mesh.subMeshCount];
 			for (int part = 0; part < kept.Length; ++part)
 			{
@@ -266,7 +269,7 @@ namespace FreeBuildIVA
 						for (int k = 0; k < 3; ++k)
 						{
 							int n = now[i + k];
-							rest.Add(new Point { At = at[n], Own = points[n], Normal = hasNormals ? normals[n] : Vector3.zero, Tangent = hasTangents ? tangents[n] : Vector4.zero, Look = hasLooks ? looks[n] : Vector2.zero });
+							rest.Add(new Point { At = at[n], Own = points[n], Normal = hasNormals ? normals[n] : Vector3.zero, Tangent = hasTangents ? tangents[n] : Vector4.zero, Look = hasLooks ? looks[n] : Vector2.zero, Light = hasLights ? lights[n] : Vector2.zero });
 						}
 						foreach (Plane plane in opening)
 						{
@@ -280,6 +283,7 @@ namespace FreeBuildIVA
 									if (hasNormals) normals.Add(corner.Normal.normalized);
 									if (hasTangents) tangents.Add(corner.Tangent);
 									if (hasLooks) looks.Add(corner.Look);
+									if (hasLights) lights.Add(corner.Light);
 								}
 							rest = Side(rest, plane, -1);
 							if (rest.Count < 3) break;
@@ -295,6 +299,7 @@ namespace FreeBuildIVA
 			if (hasNormals) cut.SetNormals(normals);
 			if (hasTangents) cut.SetTangents(tangents);
 			if (hasLooks) cut.SetUVs(0, looks);
+			if (hasLights) cut.SetUVs(1, lights);
 			cut.subMeshCount = kept.Length;
 			for (int part = 0; part < kept.Length; ++part) cut.SetTriangles(kept[part], part);
 			cut.RecalculateBounds();
@@ -448,6 +453,7 @@ namespace FreeBuildIVA
 			Mesh mesh = filter.sharedMesh;
 			if (filter.name.StartsWith("Dome", StringComparison.Ordinal)) return mesh; // the floor and the glass
 			if (mesh == withChairs && mesh != null) return withoutChairs; // the cabin has them
+			if (model.internalName == Demeter && !IsPlant(filter)) return WithGates(filter, part);
 			Mesh cut;
 			if (cuts.TryGetValue(mesh, out cut) && cut != null) return cut;
 			cut = mesh;
