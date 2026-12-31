@@ -226,6 +226,7 @@ namespace FreeBuildIVA.Builder
 				}
 				if (Time.realtimeSinceStartup - frame > 0.05f) { yield return null; frame = Time.realtimeSinceStartup; }
 			}
+			Room.SettleUps(rooms);
 			Room first = RoomOf(part);
 			if (first == null) { Problem = "That part has no interior to edit"; yield break; }
 			FindDoors();
@@ -460,6 +461,7 @@ namespace FreeBuildIVA.Builder
 				InternalModel core = Ring.LiveCore(each.internalModel);
 				if (core != null && core.gameObject.activeInHierarchy) rooms.Add(Room.Of(core) ?? Room.Create(core, each, true));
 			}
+			Room.SettleUps(rooms);
 			Room first = RoomOf(part);
 			if (first == null) { Problem = "That part has no interior to edit"; yield break; }
 

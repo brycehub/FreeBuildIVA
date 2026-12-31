@@ -218,7 +218,7 @@ namespace FreeBuildIVA
 		{
 			Builder.Room room = Builder.Room.Of(model);
 			Vector3 up = Vector3.zero;
-			if (room != null) up = room.Root.TransformDirection(room.Up);
+			if (room != null && !room.IsUpGuessed) up = room.Root.TransformDirection(room.Up);
 			else foreach (InternalSeat seat in model.seats)
 			{
 				Transform point = seat == null ? null : Builder.Room.PointOf(seat, model.transform);

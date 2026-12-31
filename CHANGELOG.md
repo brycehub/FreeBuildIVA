@@ -8,6 +8,7 @@
 - The seams where the wall is out between a Mk2 cockpit and a Mk2 crew cabin are gone: the surface in between gets a texture of its own that goes over from one cabin into the other, the padding runs on up to the other cabin with the dark strip along its top, and the thin cracks are closed, for the sun as well. Other cabins of about the same size but not the same shape get this too.
 - The front of the Mk2 inline cockpit goes over into the crew cabin like the other joins. The cabin's white rounded end was left standing there, with a jagged edge and black slits.
 - A join without its wall looks the same however the ship is turned. Before, it could come out differently in flight than in the hangar.
+- The floor stays the floor when you go from room to room in the builder. Tubes, hubs, adapters and docking ports have no seats that say which way is up, so you could end up turned on your side in there. They go by the rooms they're joined to now, and the Station Parts dome without a room by its own floor.
 
 ## 0.14.3
 

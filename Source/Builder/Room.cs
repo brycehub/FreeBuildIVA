@@ -47,6 +47,7 @@ namespace FreeBuildIVA.Builder
 		public List<Item> Items = new List<Item>();
 		public Bounds Bounds; // in the cabin's space
 		public Vector3 Up = Vector3.up, Front = Vector3.back; // which way kerbals sit and face, in the cabin's space
+		public bool IsUpGuessed; // nobody sits in here
 		public readonly List<HatchInfo> Hatches = new List<HatchInfo>();
 		public Dictionary<string, int> Ways = new Dictionary<string, int>(); // what the player decided for each hatch
 		public Dictionary<string, bool> Doors = new Dictionary<string, bool>(); // whether the door of a doorway is on this side
@@ -599,9 +600,67 @@ namespace FreeBuildIVA.Builder
 			}
 			if (IsRing) { Up = Vector3.up; Front = Vector3.right; return; } // at its lowest point, and looking along the ring
 			if (up.sqrMagnitude > 0.01f) Up = NearestAxis(up);
+			else IsUpGuessed = true;
 			front -= Up * Vector3.Dot(front, Up);
 			if (front.sqrMagnitude > 0.2f) Front = NearestAxis(front);
 			else if (Mathf.Abs(Vector3.Dot(Front, Up)) > 0.5f) Front = Vector3.up;
+		}
+
+		// Tubes, hubs and adapters have no seats that say which way is up. There it's the same way as in the cabins they're joined to,
+		// so the floor stays the floor when you go from one into the next.
+		public static void SettleUps(List<Room> rooms)
+		{
+			Dictionary<Part, Vector3> ups = new Dictionary<Part, Vector3>(); // in the world
+			Queue<Part> next = new Queue<Part>();
+			foreach (Room room in rooms)
+			{
+				if (room.Part == null || room.IsRing) continue;
+				if (room.IsUpGuessed && !room.StandsOnGround()) continue;
+				if (ups.ContainsKey(room.Part)) continue;
+				ups.Add(room.Part, room.Root.rotation * room.Up);
+				next.Enqueue(room.Part);
+			}
+			while (next.Count > 0)
+			{
+				Part part = next.Dequeue();
+				List<Part> joined = new List<Part>(part.children);
+				if (part.parent != null) joined.Add(part.parent);
+				foreach (Part other in joined)
+				{
+					if (other == null || ups.ContainsKey(other)) continue;
+					Vector3 up = ups[part];
+					foreach (Room room in rooms)
+					{
+						if (room.Part != other || !room.IsUpGuessed) continue;
+						room.TurnUp(NearestAxis(Quaternion.Inverse(room.Root.rotation) * up));
+						up = room.Root.rotation * room.Up;
+					}
+					ups.Add(other, up);
+					next.Enqueue(other);
+				}
+			}
+			foreach (Room room in rooms) // the middle of a ring that nobody sits in
+			{
+				Vector3 up;
+				if (room.IsUpGuessed && room.Part != null && ups.TryGetValue(room.Part, out up)) room.TurnUp(NearestAxis(Quaternion.Inverse(room.Root.rotation) * up));
+			}
+		}
+
+		void TurnUp(Vector3 up)
+		{
+			Up = up;
+			if (Mathf.Abs(Vector3.Dot(Front, Up)) > 0.5f) Front = Mathf.Abs(Up.y) > 0.5f ? Vector3.back : Vector3.up;
+		}
+
+		// A dome: something to stand it on, nothing on top, and doors only around its sides
+		bool StandsOnGround()
+		{
+			AttachNode bottom = Part.FindAttachNode("bottom");
+			if (bottom == null || Part.FindAttachNode("top") != null || Hatches.Count < 2) return false;
+			Vector3 up = NearestAxis(Quaternion.Inverse(InPart) * -bottom.orientation);
+			foreach (HatchInfo hatch in Hatches) if (!hatch.IsInner && Mathf.Abs(Vector3.Dot(hatch.Outward(this), up)) > 0.5f) return false;
+			TurnUp(up);
+			return true;
 		}
 
 		public static Transform PointOf(InternalSeat seat, Transform root)
