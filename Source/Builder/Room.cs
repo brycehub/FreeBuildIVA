@@ -293,6 +293,7 @@ namespace FreeBuildIVA.Builder
 
 		public static bool IsMask(Renderer renderer)
 		{
+			if (renderer.name.StartsWith(Domes.Own, StringComparison.Ordinal)) return true;
 			foreach (Material material in renderer.sharedMaterials)
 			{
 				if (material == null || material.shader == null) continue;

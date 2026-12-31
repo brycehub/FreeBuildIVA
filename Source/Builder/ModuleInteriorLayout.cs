@@ -80,6 +80,7 @@ namespace FreeBuildIVA.Builder
 			sites = null;
 			Pack();
 			UpdateCrewCapacity();
+			Domes.ShowChairs(part);
 		}
 
 		public override void OnLoad(ConfigNode node)
@@ -108,6 +109,7 @@ namespace FreeBuildIVA.Builder
 			foreach (Layout layout in from.layouts.Values) layouts[layout.Interior] = layout.Copy();
 			Pack();
 			UpdateCrewCapacity();
+			Domes.ShowChairs(part);
 		}
 
 		public override void OnStart(StartState state)
@@ -116,6 +118,7 @@ namespace FreeBuildIVA.Builder
 			Events["EditInterior"].active = InteriorName != null && !ModuleCabinDevice.IsHidden(part);
 			UpdateCrewCapacity();
 			ShowDevices();
+			Domes.ShowChairs(part);
 		}
 
 		// Early on it may not be known yet which interior was chosen. If just one was changed, it's that one.

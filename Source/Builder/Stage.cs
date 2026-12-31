@@ -309,7 +309,7 @@ namespace FreeBuildIVA.Builder
 		{
 			try
 			{
-				Domes.CloseWalls(model);
+				Domes.CloseWalls(model, part);
 				GameObject outside = Domes.Outside(model, part);
 				if (outside == null) return;
 				outside.transform.SetParent(root.transform, false);

@@ -13,14 +13,16 @@ using UnityEngine;
 
 namespace FreeBuildIVA
 {
-	static class Domes
+	static partial class Domes
 	{
 		public const int OutsideLayer = 0;
-		const string MaskName = "FreeBuildIVA building mask";
+		const string MaskName = Own + " mask";
 		const string TunnelName = "shell"; // what FreeIva put between the doors and the outside of the building, if anything
 		const float Furthest = 0.8f; // from a door to the outside of the building
 		const float Corner = 0.07f; // doors have round corners
 		const float Around = 0.5f;
+		const float Doorstep = 0.435f; // where the greenhouse's painted doors are, from the middle
+		const float Rim = 0.025f; // the doorway in the wall is this much wider than the door
 
 		// interior, and the mask of the building in it (none in the empty one)
 		static readonly Dictionary<string, string> buildings = new Dictionary<string, string>
@@ -31,34 +33,34 @@ namespace FreeBuildIVA
 			{ "FreeIva_sspx-dome-5-1-iva", null },
 		};
 		static Material maskLook;
+
+		// FreeIva draws the cabin you're in before anything else, and its own masks after that. These have to come first.
+		static Material MaskLook { get { return maskLook != null ? maskLook : maskLook = new Material(Utils.GetDepthMaskCullingMaterial()) { renderQueue = InternalModuleFreeIva.CURRENT_PART_RENDER_QUEUE - 1 }; } }
+
 		static readonly Dictionary<string, Mesh> masks = new Dictionary<string, Mesh>();
 
 		public static bool IsDome(InternalModel model) { return model != null && model.internalName != null && buildings.ContainsKey(model.internalName); }
 
 		// ---- the building ----
 
-		public static void CloseWalls(InternalModel model)
+		public static void CloseWalls(InternalModel model, Part part)
 		{
-			string name;
-			if (!IsDome(model) || (name = buildings[model.internalName]) == null || model.transform.Find(MaskName) != null) return;
-			MeshFilter from = null;
-			foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>(true)) if (filter.name == name) { from = filter; break; }
-			if (from == null || from.sharedMesh == null) return;
-			Mesh mesh;
-			if (!masks.TryGetValue(model.internalName, out mesh) || mesh == null)
+			if (!IsDome(model)) return;
+			foreach (Transform child in model.transform) if (child.name.StartsWith(Own, StringComparison.Ordinal)) return;
+			string name = buildings[model.internalName];
+			if (name != null)
 			{
-				if (!from.sharedMesh.isReadable) return;
-				masks[model.internalName] = mesh = Make(model, from);
+				Mesh mesh;
+				if (!masks.TryGetValue(model.internalName, out mesh) || mesh == null)
+				{
+					MeshFilter from = null;
+					foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>(true)) if (filter.name == name) { from = filter; break; }
+					if (from == null || from.sharedMesh == null || !from.sharedMesh.isReadable) return;
+					masks[model.internalName] = mesh = Make(model, from);
+				}
+				Show(model, MaskName, mesh, MaskLook, 20);
 			}
-			GameObject mask = new GameObject(MaskName) { layer = 20 };
-			mask.transform.SetParent(model.transform, false);
-			mask.AddComponent<MeshFilter>().sharedMesh = mesh;
-			MeshRenderer look = mask.AddComponent<MeshRenderer>();
-			// FreeIva draws the cabin you're in before anything else, and its own masks after that. This one has to come first.
-			if (maskLook == null) maskLook = new Material(Utils.GetDepthMaskCullingMaterial()) { renderQueue = InternalModuleFreeIva.CURRENT_PART_RENDER_QUEUE - 1 };
-			look.sharedMaterial = maskLook;
-			look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-			look.receiveShadows = false;
+			FitDoors(model, part);
 		}
 
 		// From something in the cabin to the cabin itself. Not by way of the world: a ship can be so far out that millimetres get lost.
@@ -88,14 +90,36 @@ namespace FreeBuildIVA
 
 		// ---- its doors ----
 
-		static readonly Dictionary<string, List<List<Plane>>> doors = new Dictionary<string, List<List<Plane>>>();
+		class Door
+		{
+			public List<Plane> Opening;
+			public Vector3 Middle, Away; // of the door, and from there to the walkway
+			public float Deep; // to the outside of the building
+			public readonly Vector3[] Ways = new Vector3[2]; // the two directions along the door, and how far the opening goes each way
+			public readonly float[] Low = new float[2], High = new float[2];
+			public bool HasTunnel; // FreeIva already closed what's in between
+			public Vector3 Frame;
+			public readonly float[] FrameSize = new float[2], FrameEdge = new float[2];
+		}
+
+		static readonly Dictionary<string, List<Door>> doors = new Dictionary<string, List<Door>>();
+		static readonly Dictionary<string, List<List<Plane>>> openings = new Dictionary<string, List<List<Plane>>>();
 
 		// What's between the building's doors and the walkway, in the cabin's own space
 		static List<List<Plane>> Openings(InternalModel model)
 		{
 			List<List<Plane>> found;
+			if (openings.TryGetValue(model.internalName, out found)) return found;
+			openings.Add(model.internalName, found = new List<List<Plane>>());
+			foreach (Door door in DoorsOf(model)) found.Add(door.Opening);
+			return found;
+		}
+
+		static List<Door> DoorsOf(InternalModel model)
+		{
+			List<Door> found;
 			if (doors.TryGetValue(model.internalName, out found)) return found;
-			doors.Add(model.internalName, found = new List<List<Plane>>());
+			doors.Add(model.internalName, found = new List<Door>());
 			string name = buildings[model.internalName];
 			InternalModel usual = PartLoader.GetInternalPart(model.internalName); // with its doors shut, and nothing moved
 			if (usual != null) model = usual;
@@ -115,14 +139,14 @@ namespace FreeBuildIVA
 			foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(true))
 			{
 				if (!string.IsNullOrEmpty(hatch.attachNodeId) || !string.IsNullOrEmpty(hatch.dockingPortNodeName) || !string.IsNullOrEmpty(hatch.airlockName)) continue;
-				List<Plane> opening = Opening(model, hatch, walls, tunnel);
-				if (opening != null) found.Add(opening);
+				Door door = DoorAt(model, hatch, walls, tunnel);
+				if (door != null) found.Add(door);
 			}
 			return found;
 		}
 
 		// The space from a door to the outside of the building, or nothing if it only goes from one room into the next
-		static List<Plane> Opening(InternalModel model, FreeIvaHatch hatch, List<Vector3[]> walls, Vector3[] tunnel)
+		static Door DoorAt(InternalModel model, FreeIvaHatch hatch, List<Vector3[]> walls, Vector3[] tunnel)
 		{
 			Transform door = Doorway.DoorOf(hatch);
 			MeshFilter panel = door == null ? null : door.GetComponentInChildren<MeshFilter>(true);
@@ -143,18 +167,37 @@ namespace FreeBuildIVA
 			float ahead = Distance(walls, middle, away), behind = Distance(walls, middle, -away);
 			if (Mathf.Min(ahead, behind) > Furthest) return null;
 			if (behind < ahead) away = -away;
-			List<Plane> planes = new List<Plane> { new Plane(-away, middle - away * 0.05f), new Plane(away, middle + away * (Mathf.Min(ahead, behind) + 0.25f)) };
-			// the two directions along the door, and how far the opening goes each way
-			Vector3[] ways = { sides[(thin + 1) % 3].normalized, sides[(thin + 2) % 3].normalized };
-			float[] low = new float[2], high = new float[2];
+			ahead = Mathf.Min(ahead, behind);
+			if (tunnel == null) ahead = Mathf.Max(ahead, Doorstep - Vector3.Dot(middle, away)); // the frame of the painted door stands out from the wall
+			List<Plane> planes = new List<Plane> { new Plane(-away, middle - away * 0.05f), new Plane(away, middle + away * (ahead + (tunnel == null ? 0.08f : 0.25f))) };
+			Door made = new Door { Opening = planes, Middle = middle, Away = away, Deep = ahead, HasTunnel = tunnel != null };
+			Vector3[] ways = made.Ways;
+			float[] low = made.Low, high = made.High;
+			Matrix4x4 frame = Within(hatch.transform, model.transform);
+			made.Frame = frame.MultiplyPoint3x4(Vector3.zero);
+			// the tunnel gets lower on its way out, so only its far end counts
+			float end = float.MinValue;
+			if (tunnel != null) foreach (Vector3 point in tunnel) end = Mathf.Max(end, Vector3.Dot(point, away));
 			for (int i = 0; i < 2; ++i)
 			{
-				float at = Vector3.Dot(middle, ways[i]), half = sides[(thin + 1 + i) % 3].magnitude;
+				Vector3 side = sides[(thin + 1 + i) % 3];
+				ways[i] = side.normalized;
+				float at = Vector3.Dot(middle, ways[i]), half = side.magnitude + (tunnel == null ? Rim : 0);
 				low[i] = at - half;
 				high[i] = at + half;
+				Vector3 wide = frame.MultiplyVector(Vector3.forward), tall = frame.MultiplyVector(Vector3.up);
+				bool isTall = Mathf.Abs(Vector3.Dot(tall.normalized, ways[i])) > 0.7f;
+				made.FrameSize[i] = isTall ? FrameHigh * tall.magnitude : FrameWide * wide.magnitude;
+				made.FrameEdge[i] = FrameCorner * (isTall ? tall.magnitude : wide.magnitude);
 				if (tunnel == null) continue;
 				float first = float.MaxValue, last = float.MinValue;
-				foreach (Vector3 point in tunnel) { float far = Vector3.Dot(point, ways[i]); first = Mathf.Min(first, far); last = Mathf.Max(last, far); }
+				foreach (Vector3 point in tunnel)
+				{
+					if (Vector3.Dot(point, away) < end - 0.02f) continue;
+					float far = Vector3.Dot(point, ways[i]);
+					first = Mathf.Min(first, far);
+					last = Mathf.Max(last, far);
+				}
 				low[i] = Mathf.Max(low[i], first);
 				high[i] = Mathf.Min(high[i], last);
 			}
@@ -169,7 +212,7 @@ namespace FreeBuildIVA
 				float far = ((corner & 1) == 0 ? high[0] : -low[0]) + ((corner & 2) == 0 ? high[1] : -low[1]) - Corner;
 				planes.Add(new Plane((a + b).normalized, -far / Mathf.Sqrt(2)));
 			}
-			return planes;
+			return made;
 		}
 
 		static float Distance(List<Vector3[]> walls, Vector3 from, Vector3 way)
@@ -201,7 +244,7 @@ namespace FreeBuildIVA
 		}
 
 		// The same mesh with those openings in it. The painted doors also have a back, which nobody was meant to see: that goes as well.
-		static Mesh Cut(Mesh mesh, Matrix4x4 toModel, List<List<Plane>> openings, bool hasBacks)
+		static Mesh Cut(Mesh mesh, Matrix4x4 toModel, List<List<Plane>> openings, bool hasBacks, bool keepsShelves = false)
 		{
 			List<Vector3> points = new List<Vector3>(mesh.vertices), normals = new List<Vector3>(mesh.normals), at = new List<Vector3>();
 			List<Vector4> tangents = new List<Vector4>(mesh.tangents);
@@ -218,7 +261,7 @@ namespace FreeBuildIVA
 					for (int i = 0; i + 2 < now.Count; i += 3)
 					{
 						if (hasBacks && IsBack(opening, at[now[i]], at[now[i + 1]], at[now[i + 2]])) continue;
-						if (IsClear(opening, at[now[i]], at[now[i + 1]], at[now[i + 2]]) || hasBacks && !IsWall(opening, at[now[i]], at[now[i + 1]], at[now[i + 2]])) { next.Add(now[i]); next.Add(now[i + 1]); next.Add(now[i + 2]); continue; }
+						if (IsClear(opening, at[now[i]], at[now[i + 1]], at[now[i + 2]]) || keepsShelves && !IsWall(opening, at[now[i]], at[now[i + 1]], at[now[i + 2]])) { next.Add(now[i]); next.Add(now[i + 1]); next.Add(now[i + 2]); continue; }
 						List<Point> rest = new List<Point>();
 						for (int k = 0; k < 3; ++k)
 						{
@@ -255,6 +298,26 @@ namespace FreeBuildIVA
 			cut.subMeshCount = kept.Length;
 			for (int part = 0; part < kept.Length; ++part) cut.SetTriangles(kept[part], part);
 			cut.RecalculateBounds();
+			return cut;
+		}
+
+		// Half a leaf looks odd, so those go altogether
+		static Mesh Clear(Mesh mesh, Vector3[] at, List<List<Plane>> openings)
+		{
+			Mesh cut = UnityEngine.Object.Instantiate(mesh);
+			cut.name = mesh.name;
+			for (int part = 0; part < mesh.subMeshCount; ++part)
+			{
+				List<int> kept = new List<int>();
+				int[] triangles = mesh.GetTriangles(part);
+				for (int i = 0; i + 2 < triangles.Length; i += 3)
+				{
+					bool isClear = true;
+					foreach (List<Plane> opening in openings) isClear &= IsClear(opening, at[triangles[i]], at[triangles[i + 1]], at[triangles[i + 2]]);
+					if (isClear) for (int k = 0; k < 3; ++k) kept.Add(triangles[i + k]);
+				}
+				cut.SetTriangles(kept, part);
+			}
 			return cut;
 		}
 
@@ -310,6 +373,7 @@ namespace FreeBuildIVA
 		{
 			Mesh mesh = filter.sharedMesh;
 			if (filter.name.StartsWith("Dome", StringComparison.Ordinal)) return mesh; // the floor and the glass
+			if (mesh == withChairs && mesh != null) return withoutChairs; // the cabin has them
 			Mesh cut;
 			if (cuts.TryGetValue(mesh, out cut) && cut != null) return cut;
 			cut = mesh;
@@ -323,7 +387,7 @@ namespace FreeBuildIVA
 				bool isInTheWay = false;
 				foreach (List<Plane> opening in openings)
 					for (int i = 0; i + 2 < triangles.Length && !isInTheWay; i += 3) isInTheWay = !IsClear(opening, points[triangles[i]], points[triangles[i + 1]], points[triangles[i + 2]]);
-				if (isInTheWay) cut = Cut(mesh, toModel, openings, true);
+				if (isInTheWay) cut = IsPlant(filter) ? Clear(mesh, points, openings) : Cut(mesh, toModel, openings, true, filter.name != "HVACMesh"); // (the greenhouse's painted doors are in that one)
 			}
 			cuts[mesh] = cut;
 			return cut;
@@ -337,7 +401,6 @@ namespace FreeBuildIVA
 				if (open.ContainsKey(part) || !IsDome(part.internalModel)) continue;
 				List<Skin> skins = new List<Skin>();
 				open.Add(part, skins);
-				if (Openings(part.internalModel).Count == 0) continue;
 				foreach (MeshFilter filter in OuterCaps.MeshesOf(part))
 				{
 					Mesh original = filter.sharedMesh, cut = WithDoors(part.internalModel, filter, part);
@@ -345,6 +408,7 @@ namespace FreeBuildIVA
 					filter.sharedMesh = cut;
 					skins.Add(new Skin { Filter = filter, Original = original, Cut = cut });
 				}
+				foreach (Transform chair in part.FindModelTransforms(ChairOutside)) chair.gameObject.SetActive(false);
 			}
 		}
 
@@ -352,7 +416,9 @@ namespace FreeBuildIVA
 		{
 			foreach (List<Skin> skins in open.Values)
 				foreach (Skin skin in skins) if (skin.Filter != null && skin.Filter.sharedMesh == skin.Cut) skin.Filter.sharedMesh = skin.Original;
+			List<Part> shown = new List<Part>(open.Keys);
 			open.Clear();
+			foreach (Part part in shown) if (part != null) ShowChairs(part);
 		}
 
 		// ---- sides that are switched off ----
@@ -423,7 +489,7 @@ namespace FreeBuildIVA
 			{
 				MeshRenderer from = all[i];
 				MeshFilter filter = from.GetComponent<MeshFilter>();
-				if (!from.enabled || !from.gameObject.activeInHierarchy || filter == null || filter.sharedMesh == null) continue;
+				if (!from.enabled || !from.gameObject.activeInHierarchy || filter == null || filter.sharedMesh == null || from.name == ChairOutside || IsPlant(filter)) continue; // (the cabin has those)
 				GameObject piece = new GameObject(from.name) { layer = OutsideLayer };
 				piece.transform.SetParent(copy.transform, false);
 				piece.transform.localPosition = Quaternion.Inverse(part.transform.rotation) * (from.transform.position - part.transform.position);

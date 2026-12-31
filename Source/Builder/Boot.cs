@@ -27,11 +27,12 @@ namespace FreeBuildIVA.Builder
 		}
 
 		// (the game only takes methods of an object here, not static ones)
-		void OnPartsKnown() { DeviceParts.Prepare(); }
+		void OnPartsKnown() { DeviceParts.Prepare(); Domes.FurnishDeck(); }
 		void OnOptionsClosed() { Cheats.Forget(); }
 
 		void OnSceneReady(GameScenes scene)
 		{
+			Domes.FurnishDeck();
 			if (scene == GameScenes.EDITOR && !isFilling) StartCoroutine(FillSoon());
 		}
 
@@ -106,7 +107,7 @@ namespace FreeBuildIVA.Builder
 					Freezers.NewCabin(p);
 				}
 				if (p != null) Domes.TakeOff(__instance, p);
-				Domes.CloseWalls(__instance);
+				Domes.CloseWalls(__instance, p);
 				Room room = Room.Of(__instance);
 				if (room == null && p != null && Elevator.IsIn(__instance)) room = Room.Create(__instance, p, true);
 				if (room == null) return;
