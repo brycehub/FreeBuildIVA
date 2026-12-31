@@ -1097,6 +1097,7 @@ namespace FreeBuildIVA
 				GameObject painted = AddPart(side.Lining, "paint");
 				AddLook(painted, lining, points, normals, tangents, look => look == Lining.FadeLook, look => paint).shadowCastingMode = ShadowCastingMode.Off;
 				GameObject shade = AddPart(side.Lining, "shade");
+				shade.layer = KerbalLayer; // where the cabins' own shells are: the sun in the hangar only knows this one
 				Mesh dark = new Mesh { name = LiningName };
 				dark.vertices = lining.ShadePoints.ConvertAll(p => toInterior.MultiplyPoint3x4(p)).ToArray();
 				dark.triangles = lining.ShadeTriangles.ToArray();

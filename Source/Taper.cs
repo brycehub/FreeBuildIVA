@@ -256,7 +256,7 @@ namespace FreeBuildIVA
 		// How far it is to the edge. False if there's more than one in that direction, 0 if there's none.
 		bool Reach(Opening shape, float angle, out float reach)
 		{
-			const float Together = 0.02f, Crack = 0.003f;
+			const float Together = 0.04f, Crack = 0.003f; // a small step where the floor meets the wall is fine
 			float wx = (float)Math.Cos(angle), wy = (float)Math.Sin(angle), nearest = float.MaxValue, furthest = 0;
 			foreach (Opening.Edge edge in shape.Edges)
 			{
