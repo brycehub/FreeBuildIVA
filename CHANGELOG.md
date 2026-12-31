@@ -12,6 +12,8 @@
 - The 5 m Station Parts domes, when you come in from the side: the building in the middle has solid walls when you look at it from the walkway. You used to look right through them into its rooms.
 - The greenhouse dome's two side doors and the habitation dome's two end doors can be walked through. The part's own painted doors were in front of them.
 - The doors of the domes look right from the walkway: no strip above the frames of the side doors, no gap around the greenhouse's inner doors, and those sit at the outside of the wall, so they open without going through their own frame.
+- The doors inside the habitation dome slide into the wall instead of swinging.
+- Where a dome is joined to another dome, or to a tube with a bigger doorway: no painted door standing in the passage any more, no slits in its walls, and no piece of the airlock showing under it.
 - Plants, pipes and boxes in front of a dome's door cover it. The door used to show through them.
 - The two deck chairs on the roof in the habitation dome can be moved or taken away in the builder, and there's a Deck Chair in the parts list. From outside you see them where you put them.
 - In the builder you see the dome's floor, its glass and the outside of the building now. It was all black.

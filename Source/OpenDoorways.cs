@@ -80,7 +80,7 @@ namespace FreeBuildIVA
 		{
 			foreach (Part part in vessel.parts)
 			{
-				if (part.internalModel == null || !part.internalModel.gameObject.activeInHierarchy) continue;
+				if (part.internalModel == null || !part.internalModel.gameObject.activeInHierarchy || Domes.IsDome(part.internalModel)) continue; // (domes clear their own)
 				foreach (FreeIvaHatch hatch in HatchesIn(part))
 				{
 					FreeIvaHatch other = hatch.ConnectedHatch;

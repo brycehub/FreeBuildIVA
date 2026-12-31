@@ -76,11 +76,63 @@ namespace FreeBuildIVA
 		// How far a door moves to be in the outside of the building
 		static float Out(Door door) { return Doorstep - Vector3.Dot(door.Frame, door.Away); }
 
+		// The passage ends in a plate that covers what's around it. Seen from a cabin with a bigger doorway, like the MMSEV tubes with
+		// their lower floor, that isn't enough: you'd look under it, at the part's own airlock.
+		static void Widen(FreeIvaHatch hatch, InternalModel model)
+		{
+			Transform tube = hatch.tubeTransform;
+			MeshRenderer look = tube == null ? null : tube.GetComponentInChildren<MeshRenderer>(true);
+			if (look == null) return;
+			string key = model.internalName + "|wider " + hatch.attachNodeId;
+			Mesh mesh;
+			if (!made.TryGetValue(key, out mesh) || mesh == null)
+			{
+				Matrix4x4 frame = Within(hatch.transform, model.transform);
+				float up = frame.MultiplyVector(Vector3.up).z < 0 ? 1 : -1, scale = frame.MultiplyVector(Vector3.up).magnitude;
+				float top = 0.66f, low = 0.62f / scale;
+				Matrix4x4 toTube = (Within(tube.parent, hatch.transform) * Matrix4x4.TRS(tube.localPosition, tube.localRotation, Vector3.one)).inverse; // it's stretched to where the passage ends
+				Vector3 end = Vector3.right * 0.995f;
+				Vector3[] inner = Ring(end, Vector3.forward, Vector3.up, 0.43f, 0.64f, 0.27f, 0.25f), outer = Ring(end + Vector3.up * up * (top - low) / 2, Vector3.forward, Vector3.up, 0.5f, (top + low) / 2, 0.2f, 0.2f);
+				for (int i = 0; i < inner.Length; ++i) { inner[i] = toTube.MultiplyPoint3x4(inner[i]); outer[i] = toTube.MultiplyPoint3x4(outer[i]); }
+				Vector3 away = toTube.MultiplyVector(Vector3.right);
+				made[key] = mesh = Strip("wider", inner, outer, at => away);
+			}
+			GameObject body = new GameObject(Own + " wider") { layer = 16 };
+			body.transform.SetParent(tube, false);
+			body.AddComponent<MeshFilter>().sharedMesh = mesh;
+			MeshRenderer own = body.AddComponent<MeshRenderer>();
+			own.sharedMaterial = look.sharedMaterial;
+			own.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
+		}
+
+		// FreeIva's mask of the whole dome has holes for the side doors, a few millimetres too small: you'd see slits in the passage behind them
+		static void ClearMask(InternalModel model)
+		{
+			List<FreeIvaHatch> sides = SidesOf(model);
+			if (sides.Count == 0) return;
+			foreach (MeshFilter filter in model.GetComponentsInChildren<MeshFilter>(true))
+			{
+				if (filter.name != "depthMask" || filter.sharedMesh == null || !filter.sharedMesh.isReadable) continue;
+				string key = model.internalName + "|mask " + filter.sharedMesh.GetInstanceID();
+				List<List<Plane>> holes = new List<List<Plane>>();
+				foreach (FreeIvaHatch hatch in sides)
+				{
+					key += "|" + hatch.attachNodeId;
+					holes.Add(Passage(model, hatch, -0.3f, 0.5f, 0.03f));
+				}
+				Mesh mesh;
+				if (!made.TryGetValue(key, out mesh) || mesh == null) made[key] = mesh = Cut(filter.sharedMesh, Within(filter.transform, model.transform), holes, false);
+				filter.sharedMesh = mesh;
+			}
+		}
+
 		static void FitDoors(InternalModel model, Part part)
 		{
-			foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(false))
+			ClearMask(model);
+			if (model.internalName == "sspx-dome-habitation-5-1-iva")
+				foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(true)) if (string.IsNullOrEmpty(hatch.attachNodeId) && hatch.name.Contains("NF_HTCH_IVA_Cabin")) SlidingDoor.Add(hatch);
+			foreach (FreeIvaHatch hatch in SidesOf(model))
 			{
-				if (string.IsNullOrEmpty(hatch.attachNodeId) || !hatch.name.Contains("NF_HTCH_IVA_Cabin") || hatch.attachNodeId == "bottom") continue;
 				string key = model.internalName + "|" + hatch.attachNodeId;
 				Mesh plate;
 				if (!made.TryGetValue(key, out plate) || plate == null)
@@ -94,6 +146,7 @@ namespace FreeBuildIVA
 					made[key] = plate = Strip("plate", hole, edge, at => -at); // seen from the middle of the dome
 				}
 				Show(model, Own + " plate", plate, MaskLook, 20);
+				Widen(hatch, model);
 			}
 
 			int number = 0;

@@ -64,7 +64,7 @@ namespace FreeBuildIVA
 		}
 
 		// From something in the cabin to the cabin itself. Not by way of the world: a ship can be so far out that millimetres get lost.
-		static Matrix4x4 Within(Transform from, Transform top)
+		internal static Matrix4x4 Within(Transform from, Transform top)
 		{
 			Matrix4x4 all = Matrix4x4.identity;
 			for (Transform t = from; t != null && t != top; t = t.parent) all = Matrix4x4.TRS(t.localPosition, t.localRotation, t.localScale) * all;
@@ -244,7 +244,7 @@ namespace FreeBuildIVA
 		}
 
 		// The same mesh with those openings in it. The painted doors also have a back, which nobody was meant to see: that goes as well.
-		static Mesh Cut(Mesh mesh, Matrix4x4 toModel, List<List<Plane>> openings, bool hasBacks, bool keepsShelves = false)
+		internal static Mesh Cut(Mesh mesh, Matrix4x4 toModel, List<List<Plane>> openings, bool hasBacks, bool keepsShelves = false)
 		{
 			List<Vector3> points = new List<Vector3>(mesh.vertices), normals = new List<Vector3>(mesh.normals), at = new List<Vector3>();
 			List<Vector4> tangents = new List<Vector4>(mesh.tangents);
@@ -368,8 +368,82 @@ namespace FreeBuildIVA
 		static readonly Quaternion toPart = Quaternion.Euler(90, 0, 180); // how a cabin sits in its part
 		static readonly Dictionary<Mesh, Mesh> cuts = new Dictionary<Mesh, Mesh>(); // the same one if there's nothing in the way
 		static readonly Dictionary<Part, List<Skin>> open = new Dictionary<Part, List<Skin>>();
+		static readonly Dictionary<Part, string> openTo = new Dictionary<Part, string>(); // the sides that had a neighbour then
+
+		// Between two domes, or a dome and another cabin, there's a passage. The part's own airlock is in there: a painted door right behind
+		// the doorway, a hatch at the end, the glass of the dome.
+		static List<List<Plane>> Passages(InternalModel model, Part part, out string sides)
+		{
+			List<List<Plane>> found = new List<List<Plane>>();
+			sides = "";
+			foreach (FreeIvaHatch hatch in SidesOf(model))
+			{
+				if (!IsJoined(part, hatch)) continue;
+				sides += "|" + hatch.attachNodeId;
+				found.Add(Passage(model, hatch, -0.1f, 0.42f, -0.012f));
+			}
+			return found;
+		}
+
+		static bool IsJoined(Part part, FreeIvaHatch hatch)
+		{
+			if (hatch.ConnectedHatch != null) return true;
+			AttachNode node = part.FindAttachNode(hatch.attachNodeId);
+			Part other = node == null ? null : node.attachedPart;
+			return other != null && !HighLogic.LoadedSceneIsFlight && other.partInfo != null && other.partInfo.internalConfig != null && other.partInfo.internalConfig.HasValue("name");
+		}
+
+		static List<FreeIvaHatch> SidesOf(InternalModel model)
+		{
+			List<FreeIvaHatch> found = new List<FreeIvaHatch>();
+			foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(false))
+				if (!string.IsNullOrEmpty(hatch.attachNodeId) && hatch.name.Contains("NF_HTCH_IVA_Cabin") && hatch.attachNodeId != "bottom") found.Add(hatch);
+			return found;
+		}
+
+		// The space in line with a side door, from so far in front of its frame to so far behind it, and so much wider than the frame
+		static List<Plane> Passage(InternalModel model, FreeIvaHatch hatch, float from, float to, float wider)
+		{
+			Matrix4x4 frame = Within(hatch.transform, model.transform);
+			Vector3 middle = frame.MultiplyPoint3x4(Vector3.zero), away = frame.MultiplyVector(Vector3.right).normalized, right = frame.MultiplyVector(Vector3.forward), up = frame.MultiplyVector(Vector3.up);
+			float wide = FrameWide * right.magnitude + wider, high = FrameHigh * up.magnitude + wider, cornerWide = FrameCorner * right.magnitude, cornerHigh = FrameCorner * up.magnitude;
+			right.Normalize();
+			up.Normalize();
+			List<Plane> planes = new List<Plane> { new Plane(-away, middle + away * from), new Plane(away, middle + away * to) };
+			for (int x = -1; x <= 1; x += 2)
+			{
+				planes.Add(new Plane(right * x, middle + right * x * wide));
+				planes.Add(new Plane(up * x, middle + up * x * high));
+				for (int y = -1; y <= 1; y += 2) planes.Add(new Plane((right * x / cornerWide + up * y / cornerHigh).normalized, middle + right * x * wide + up * y * (high - cornerHigh)));
+			}
+			return planes;
+		}
+
+		static readonly Dictionary<string, Mesh> passed = new Dictionary<string, Mesh>();
 
 		static Mesh WithDoors(InternalModel model, MeshFilter filter, Part part)
+		{
+			Mesh mesh = WithInnerDoors(model, filter, part);
+			string sides;
+			List<List<Plane>> passages = Passages(model, part, out sides);
+			if (passages.Count == 0 || mesh == null || !mesh.isReadable) return mesh;
+			string key = mesh.GetInstanceID() + "|" + filter.name + sides;
+			Mesh cut;
+			if (passed.TryGetValue(key, out cut) && cut != null) return cut;
+			Matrix4x4 toModel = Matrix4x4.Rotate(Quaternion.Inverse(toPart)) * Within(filter.transform, part.transform);
+			Vector3[] points = mesh.vertices;
+			for (int i = 0; i < points.Length; ++i) points[i] = toModel.MultiplyPoint3x4(points[i]);
+			return passed[key] = IsInTheWay(points, mesh.triangles, passages) ? Cut(mesh, toModel, passages, false) : mesh;
+		}
+
+		static bool IsInTheWay(Vector3[] points, int[] triangles, List<List<Plane>> openings)
+		{
+			foreach (List<Plane> opening in openings)
+				for (int i = 0; i + 2 < triangles.Length; i += 3) if (!IsClear(opening, points[triangles[i]], points[triangles[i + 1]], points[triangles[i + 2]])) return true;
+			return false;
+		}
+
+		static Mesh WithInnerDoors(InternalModel model, MeshFilter filter, Part part)
 		{
 			Mesh mesh = filter.sharedMesh;
 			if (filter.name.StartsWith("Dome", StringComparison.Ordinal)) return mesh; // the floor and the glass
@@ -384,10 +458,7 @@ namespace FreeBuildIVA
 				Vector3[] points = mesh.vertices;
 				for (int i = 0; i < points.Length; ++i) points[i] = toModel.MultiplyPoint3x4(points[i]);
 				int[] triangles = mesh.triangles;
-				bool isInTheWay = false;
-				foreach (List<Plane> opening in openings)
-					for (int i = 0; i + 2 < triangles.Length && !isInTheWay; i += 3) isInTheWay = !IsClear(opening, points[triangles[i]], points[triangles[i + 1]], points[triangles[i + 2]]);
-				if (isInTheWay) cut = IsPlant(filter) ? Clear(mesh, points, openings) : Cut(mesh, toModel, openings, true, filter.name != "HVACMesh"); // (the greenhouse's painted doors are in that one)
+				if (IsInTheWay(points, triangles, openings)) cut = IsPlant(filter) ? Clear(mesh, points, openings) : Cut(mesh, toModel, openings, true, filter.name != "HVACMesh"); // (the greenhouse's painted doors are in that one)
 			}
 			cuts[mesh] = cut;
 			return cut;
@@ -398,9 +469,17 @@ namespace FreeBuildIVA
 		{
 			foreach (Part part in vessel.parts)
 			{
-				if (open.ContainsKey(part) || !IsDome(part.internalModel)) continue;
-				List<Skin> skins = new List<Skin>();
-				open.Add(part, skins);
+				if (!IsDome(part.internalModel)) continue;
+				string sides;
+				Passages(part.internalModel, part, out sides);
+				List<Skin> skins;
+				if (open.TryGetValue(part, out skins))
+				{
+					if (openTo[part] == sides) continue;
+					PutBack(skins);
+				}
+				open[part] = skins = new List<Skin>();
+				openTo[part] = sides;
 				foreach (MeshFilter filter in OuterCaps.MeshesOf(part))
 				{
 					Mesh original = filter.sharedMesh, cut = WithDoors(part.internalModel, filter, part);
@@ -412,10 +491,14 @@ namespace FreeBuildIVA
 			}
 		}
 
+		static void PutBack(List<Skin> skins)
+		{
+			foreach (Skin skin in skins) if (skin.Filter != null && skin.Filter.sharedMesh == skin.Cut) skin.Filter.sharedMesh = skin.Original;
+		}
+
 		public static void CloseDoors()
 		{
-			foreach (List<Skin> skins in open.Values)
-				foreach (Skin skin in skins) if (skin.Filter != null && skin.Filter.sharedMesh == skin.Cut) skin.Filter.sharedMesh = skin.Original;
+			foreach (List<Skin> skins in open.Values) PutBack(skins);
 			List<Part> shown = new List<Part>(open.Keys);
 			open.Clear();
 			foreach (Part part in shown) if (part != null) ShowChairs(part);
