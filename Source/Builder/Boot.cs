@@ -105,6 +105,8 @@ namespace FreeBuildIVA.Builder
 					OwnCabin.Watch(p, __instance);
 					Freezers.NewCabin(p);
 				}
+				if (p != null) Domes.TakeOff(__instance, p);
+				Domes.CloseWalls(__instance);
 				Room room = Room.Of(__instance);
 				if (room == null && p != null && Elevator.IsIn(__instance)) room = Room.Create(__instance, p, true);
 				if (room == null) return;

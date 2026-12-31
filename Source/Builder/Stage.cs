@@ -248,6 +248,7 @@ namespace FreeBuildIVA.Builder
 			Entrance(first, out position, out forward);
 			flyer = Flyer.Create(first.Root.TransformPoint(position), first.Root.rotation * forward, first.Root.rotation * first.UpAt(position));
 			flyer.SetUp(first.Root.rotation * first.UpAt(position), first);
+			if (hasOutside) flyer.LookOutside(Domes.OutsideLayer);
 			flyer.SetGravity(Settings.GravityInHangar);
 			Camera = flyer.Camera;
 		}
@@ -276,15 +277,48 @@ namespace FreeBuildIVA.Builder
 			model.transform.localRotation = part.transform.rotation * Quaternion.Euler(90, 0, 180);
 			model.part = part;
 			if (config.GetValue("name") == name && (config.HasValue("offset") || config.HasValue("scaleAll"))) model.Load(config);
+			Domes.TakeOff(model, part);
 			Room room = Room.Create(model, part, false);
 			Room.Strip(model.gameObject, true);
 			foreach (Renderer renderer in model.GetComponentsInChildren<Renderer>(true)) if (Room.IsMask(renderer)) renderer.enabled = false; // these blot out the cabin next door
+			if (Domes.IsDome(model) && !isCore) ShowOutside(model, part);
 			model.gameObject.SetActive(true);
 			Hold.Install(room);
 			room.Apply(module.Find(name), true);
 			room.SealExits();
 			Elevator.Install(room);
 			return room;
+		}
+
+		bool hasOutside;
+
+		// Daylight from above, for the parts only: the cabins have their own light
+		void LightOutside(Part part)
+		{
+			Light sun = new GameObject("InteriorBuilder daylight").AddComponent<Light>();
+			sun.transform.SetParent(root.transform, false);
+			sun.transform.rotation = part.transform.rotation * Quaternion.Euler(55, 30, 0);
+			sun.type = LightType.Directional;
+			sun.intensity = 0.6f;
+			sun.shadows = LightShadows.None;
+			sun.cullingMask = 1 << Domes.OutsideLayer;
+		}
+
+		// Under a dome you see the part itself around you
+		void ShowOutside(InternalModel model, Part part)
+		{
+			try
+			{
+				Domes.CloseWalls(model);
+				GameObject outside = Domes.Outside(model, part);
+				if (outside == null) return;
+				outside.transform.SetParent(root.transform, false);
+				outside.transform.localPosition = model.transform.localPosition;
+				outside.transform.localRotation = part.transform.rotation;
+				if (!hasOutside) LightOutside(part);
+				hasOutside = true;
+			}
+			catch (Exception error) { Debug.LogError("[FreeBuildIVA] couldn't show the outside of " + part.partInfo.title + ": " + error); }
 		}
 
 		readonly List<Way> ways = new List<Way>();

@@ -9,6 +9,10 @@
 - The front of the Mk2 inline cockpit goes over into the crew cabin like the other joins. The cabin's white rounded end was left standing there, with a jagged edge and black slits.
 - A join without its wall looks the same however the ship is turned. Before, it could come out differently in flight than in the hangar.
 - The floor stays the floor when you go from room to room in the builder. Tubes, hubs, adapters and docking ports have no seats that say which way is up, so you could end up turned on your side in there. They go by the rooms they're joined to now, and the Station Parts dome without a room by its own floor.
+- The 5 m Station Parts domes, when you come in from the side: the building in the middle has solid walls when you look at it from the walkway. You used to look right through them into its rooms.
+- The greenhouse dome's two side doors and the habitation dome's two end doors can be walked through. The part's own painted doors were in front of them.
+- In the builder you see the dome's floor, its glass and the outside of the building now. It was all black.
+- Sides of a dome that nothing is attached to don't show a hatch any more in the builder.
 
 ## 0.14.3
 

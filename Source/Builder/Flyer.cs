@@ -57,6 +57,21 @@ namespace FreeBuildIVA.Builder
 			return flyer;
 		}
 
+		Camera outside;
+
+		// The game draws a ship first and its cabins over it. For cabins you can look out of, it's the same here.
+		public void LookOutside(int layer)
+		{
+			GameObject eye = new GameObject("InteriorBuilder outside camera");
+			eye.transform.SetParent(Camera.transform, false);
+			outside = eye.AddComponent<Camera>();
+			outside.CopyFrom(Camera);
+			outside.cullingMask = 1 << layer;
+			outside.eventMask = 0;
+			outside.depth = Camera.depth - 1;
+			Camera.clearFlags = CameraClearFlags.Depth;
+		}
+
 		public void SetGravity(bool on)
 		{
 			if (on == Gravity) return;
@@ -191,6 +206,7 @@ namespace FreeBuildIVA.Builder
 			// eyes sit a little higher when standing, like in FreeIva
 			float eyes = Mathf.MoveTowards(Camera.transform.localPosition.y, Gravity ? Keys.NoHelmetSize * 0.8f : 0, 0.75f * Time.unscaledDeltaTime);
 			Camera.transform.localPosition = new Vector3(0, eyes, 0);
+			if (outside != null) outside.fieldOfView = Camera.fieldOfView;
 			Aim();
 		}
 

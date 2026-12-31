@@ -49,7 +49,7 @@ namespace FreeBuildIVA
 			if (settings == null) return;
 			if (!InsideVessel())
 			{
-				if (hasClearView) caps.Update(new FreeIvaHatch[0]);
+				if (hasClearView) { caps.Update(new FreeIvaHatch[0]); Domes.CloseDoors(); }
 				hasClearView = false;
 				return;
 			}
@@ -62,6 +62,7 @@ namespace FreeBuildIVA
 			framesUntilScan = FramesBetweenScans;
 
 			OpenNewDoorways(vessel);
+			Domes.OpenDoors(vessel); // first, the other one works on what this leaves
 			caps.Update(OpenHatches(vessel));
 			hasClearView = true;
 			if (settings.RemoveDoors) ReportWalls(vessel);
@@ -70,6 +71,7 @@ namespace FreeBuildIVA
 		void OnDestroy()
 		{
 			if (hasClearView) caps.Update(new FreeIvaHatch[0]);
+			Domes.CloseDoors();
 			Walls = null;
 		}
 

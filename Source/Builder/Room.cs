@@ -213,6 +213,7 @@ namespace FreeBuildIVA.Builder
 			room.IsCore = part != null && model.internalName == Ring.CoreOf(ModuleInteriorLayout.On(part) == null ? null : ModuleInteriorLayout.On(part).InteriorName);
 			model.gameObject.AddComponent<RoomTag>().Room = room;
 			room.Scan();
+			room.Hatches.RemoveAll(hatch => Domes.IsOff(hatch.Prop.GetComponent<InternalProp>(), part)); // that side is switched off
 			return room;
 		}
 
@@ -656,7 +657,7 @@ namespace FreeBuildIVA.Builder
 		bool StandsOnGround()
 		{
 			AttachNode bottom = Part.FindAttachNode("bottom");
-			if (bottom == null || Part.FindAttachNode("top") != null || Hatches.Count < 2) return false;
+			if (bottom == null || Part.FindAttachNode("top") != null || Hatches.Count == 0) return false;
 			Vector3 up = NearestAxis(Quaternion.Inverse(InPart) * -bottom.orientation);
 			foreach (HatchInfo hatch in Hatches) if (!hatch.IsInner && Mathf.Abs(Vector3.Dot(hatch.Outward(this), up)) > 0.5f) return false;
 			TurnUp(up);
