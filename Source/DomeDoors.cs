@@ -127,9 +127,34 @@ namespace FreeBuildIVA
 			}
 		}
 
+		// The mask of the dome keeps the cabins outside of it from showing through the glass. It has a hole on every side, also where
+		// there's no door.
+		static void CloseMask(InternalModel model)
+		{
+			foreach (FreeIvaHatch hatch in SidesOf(model, false))
+			{
+				string key = model.internalName + "|lid " + hatch.attachNodeId;
+				Mesh lid, rim;
+				if (!made.TryGetValue(key, out lid) | !made.TryGetValue(key + " rim", out rim) || lid == null || rim == null)
+				{
+					Matrix4x4 frame = Within(hatch.transform, model.transform);
+					Vector3 middle = frame.MultiplyPoint3x4(Vector3.zero), away = frame.MultiplyVector(Vector3.right).normalized, right = frame.MultiplyVector(Vector3.forward), up = frame.MultiplyVector(Vector3.up);
+					float wide = FrameWide * right.magnitude + 0.06f, high = FrameHigh * up.magnitude + 0.06f;
+					Vector3[] near = Ring(middle - away * 0.02f, right.normalized, up.normalized, wide, high, 0.02f, 0.02f), far = Ring(middle + away * 0.22f, right.normalized, up.normalized, wide, high, 0.02f, 0.02f);
+					Vector3[] point = Ring(middle + away * 0.22f, right.normalized, up.normalized, 0, 0, 0, 0);
+					made[key] = lid = Strip("lid", far, point, at => -away);
+					made[key + " rim"] = rim = Strip("rim", near, far, at => middle + away * Vector3.Dot(at - middle, away) - at);
+				}
+				// after the cabin itself, like FreeIva's own
+				Show(model, Own + " lid", lid, Utils.GetDepthMaskCullingMaterial(), 20);
+				Show(model, Own + " rim", rim, Utils.GetDepthMaskCullingMaterial(), 20);
+			}
+		}
+
 		static void FitDoors(InternalModel model, Part part)
 		{
 			ClearMask(model);
+			if (model.internalName != Demeter) CloseMask(model);
 			if (model.internalName == ChairCabin) SlideDoors(model, part);
 			if (model.internalName == Demeter) LineGates(model);
 			foreach (FreeIvaHatch hatch in SidesOf(model))

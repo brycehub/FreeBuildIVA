@@ -131,10 +131,11 @@ namespace FreeBuildIVA.Builder
 				if (int.TryParse(entry.GetValue("seats"), NumberStyles.Integer, CultureInfo.InvariantCulture, out seats)) change.Seats = seats;
 				foreach (string text in entry.GetValues("seat")) if (int.TryParse(text, NumberStyles.Integer, CultureInfo.InvariantCulture, out seats)) change.StockSeats.Add(seats);
 				if (entry.HasNode("SIT")) change.Sit = LoadSit(entry.GetNode("SIT"));
-				if (Device.Is(change.Item))
+				if (Device.Is(change.Item) || change.Kind == ChangeKind.Added && Lamp.IsLamp(change.Item))
 				{
 					change.Device = Device.For(change.Item, true);
 					if (!string.IsNullOrEmpty(entry.GetValue("device"))) change.Device.Id = entry.GetValue("device");
+					else if (Lamp.IsSwitch(change.Device)) change.Device.Done = 0; // from before lamps had a switch
 					double built, free;
 					if (double.TryParse(entry.GetValue("built"), NumberStyles.Float, CultureInfo.InvariantCulture, out built)) change.Device.Done = Mathf.Clamp01((float)built) >= 1 ? 0.999999 : System.Math.Max(0, built);
 					if (double.TryParse(entry.GetValue("free"), NumberStyles.Float, CultureInfo.InvariantCulture, out free)) change.Device.Free = System.Math.Max(0, System.Math.Min(1, free));

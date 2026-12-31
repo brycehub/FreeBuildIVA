@@ -523,6 +523,8 @@ namespace FreeBuildIVA.Builder
 			return false;
 		}
 
+		public static bool IsLight(string prop) { return CategoryOf(prop, "") == Lights; }
+
 		static string CategoryOf(string name, string mod)
 		{
 			bool isAvionics = mod == "ASET" || mod == "MOARdV's Avionics" || mod == "RasterPropMonitor";

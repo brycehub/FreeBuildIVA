@@ -27,13 +27,24 @@ namespace FreeBuildIVA.Builder
 		}
 
 		// (the game only takes methods of an object here, not static ones)
-		void OnPartsKnown() { DeviceParts.Prepare(); Domes.FurnishDeck(); HubDoor.Open(); }
+		void OnPartsKnown() { DeviceParts.Prepare(); Domes.FurnishDeck(); HubDoor.Open(); Domes.OpenWalls(); }
+		// In a career every part has to be paid for once, and nobody can do that for one that's in no list
+		static void OwnSwitch()
+		{
+			if (ResearchAndDevelopment.Instance == null) return;
+			AvailablePart info = PartLoader.getPartInfoByName(Lamp.SwitchPart);
+			ProtoTechNode tech = info == null ? null : ResearchAndDevelopment.Instance.GetTechState(info.TechRequired);
+			if (tech != null && tech.partsPurchased != null && !tech.partsPurchased.Contains(info)) tech.partsPurchased.Add(info);
+		}
+
 		void OnOptionsClosed() { Cheats.Forget(); }
 
 		void OnSceneReady(GameScenes scene)
 		{
 			Domes.FurnishDeck();
 			HubDoor.Open();
+			Domes.OpenWalls();
+			OwnSwitch();
 			if (scene == GameScenes.EDITOR && !isFilling) StartCoroutine(FillSoon());
 		}
 

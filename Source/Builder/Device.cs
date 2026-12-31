@@ -17,14 +17,14 @@ namespace FreeBuildIVA.Builder
 		public Part Real;
 
 		public bool IsBuilt { get { return Done >= 1; } }
-		public double Paid { get { return Math.Max(0, Done - Free); } }
+		public double Paid { get { return Lamp.IsSwitch(this) ? 0 : Math.Max(0, Done - Free); } }
 		public AvailablePart Info { get { return PartLoader.getPartInfoByName(PartName); } }
 
 		public Device Copy() { return new Device { Id = Id, PartName = PartName, Done = Done, Free = Free }; }
 
 		public static bool Is(string source) { return source != null && source.StartsWith(Prefix, StringComparison.Ordinal); }
 
-		public static Device For(string source, bool isBuilt) { return Is(source) ? new Device { Id = NewId(), PartName = source.Substring(Prefix.Length), Done = isBuilt ? 1 : 0 } : null; }
+		public static Device For(string source, bool isBuilt) { return Is(source) || Lamp.IsLamp(source) ? new Device { Id = NewId(), PartName = Is(source) ? source.Substring(Prefix.Length) : Lamp.SwitchPart, Done = isBuilt ? 1 : 0 } : null; }
 
 		public static string NewId() { return Guid.NewGuid().ToString("N").Substring(0, 12); }
 	}

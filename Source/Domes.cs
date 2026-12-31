@@ -398,11 +398,45 @@ namespace FreeBuildIVA
 			return other != null && !HighLogic.LoadedSceneIsFlight && other.partInfo != null && other.partInfo.internalConfig != null && other.partInfo.internalConfig.HasValue("name");
 		}
 
+		// The greenhouse has two doors, and at one of them the wall of the room carries on behind it. This goes into the game's own
+		// blueprint of the cabin, so the builder and the cabins in flight all have it.
+		public static void OpenWalls()
+		{
+			foreach (InternalModel cabin in PartLoader.Instance.internalParts)
+			{
+				if (!IsDome(cabin) || cabin.internalName == Demeter || !opened.Add(cabin.internalName)) continue;
+				foreach (Door door in DoorsOf(cabin))
+					foreach (MeshFilter filter in cabin.GetComponentsInChildren<MeshFilter>(true))
+					{
+						MeshRenderer look = filter.GetComponent<MeshRenderer>();
+						if (look == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable || filter.name == TunnelName || Builder.Room.PropAbove(filter.transform, cabin.transform) != null || Builder.Room.IsMask(look)) continue;
+						Matrix4x4 toCabin = Within(filter.transform, cabin.transform);
+						Vector3[] at = filter.sharedMesh.vertices;
+						for (int i = 0; i < at.Length; ++i) at[i] = toCabin.MultiplyPoint3x4(at[i]);
+						int[] triangles = Builder.Pieces.AllTriangles(filter.sharedMesh);
+						List<Vector3[]> wall = new List<Vector3[]>();
+						for (int i = 0; i + 2 < triangles.Length; i += 3) wall.Add(new[] { at[triangles[i]], at[triangles[i + 1]], at[triangles[i + 2]] });
+						if (Distance(wall, door.Middle - door.Away * 0.04f, door.Away) > 0.04f + door.Deep) continue;
+						Debug.Log("[FreeBuildIVA] opened the wall at a door of " + cabin.internalName);
+						List<Plane> hole = new List<Plane>(); // a bit wider than the sleeve, whose edge covers it. Cut as wide, the wall sticks into it as a bright line
+						foreach (Plane side in door.Opening) hole.Add(new Plane(side.normal, side.distance - 0.015f));
+						filter.sharedMesh = Cut(filter.sharedMesh, toCabin, new List<List<Plane>> { hole }, false);
+					}
+			}
+		}
+
+		static readonly HashSet<string> opened = new HashSet<string>();
+
 		static List<FreeIvaHatch> SidesOf(InternalModel model)
 		{
+			return SidesOf(model, true);
+		}
+
+		static List<FreeIvaHatch> SidesOf(InternalModel model, bool isThere)
+		{
 			List<FreeIvaHatch> found = new List<FreeIvaHatch>();
-			foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(false))
-				if (!string.IsNullOrEmpty(hatch.attachNodeId) && hatch.name.Contains("NF_HTCH_IVA_Cabin") && hatch.attachNodeId != "bottom") found.Add(hatch);
+			foreach (FreeIvaHatch hatch in model.GetComponentsInChildren<FreeIvaHatch>(true))
+				if (hatch.gameObject.activeInHierarchy == isThere && !string.IsNullOrEmpty(hatch.attachNodeId) && hatch.name.Contains("NF_HTCH_IVA_Cabin") && hatch.attachNodeId != "bottom") found.Add(hatch);
 			return found;
 		}
 

@@ -126,6 +126,7 @@ namespace FreeBuildIVA.Builder
 			part.partInfo = info;
 			part.persistentId = FlightGlobals.CheckPartpersistentId(part.persistentId, part, false, true);
 			ModuleCabinDevice.On(part).PutInside(device.Id);
+			Lamp.SwitchOn(part);
 			part.InitializeModules();
 			ModuleInventoryPart cargo = part.FindModuleImplementing<ModuleInventoryPart>();
 			if (cargo != null) cargo.SetInventoryDefaults();
@@ -216,6 +217,7 @@ namespace FreeBuildIVA.Builder
 			model.gameObject.SetActive(true);
 			model.partInfo = info;
 			model.name = info.name;
+			Lamp.SwitchOn(model);
 			model.InitializeModules();
 			ProtoPartSnapshot fresh;
 			try { fresh = new ProtoPartSnapshot(model, null, true); }

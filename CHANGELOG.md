@@ -23,6 +23,9 @@
 - The door in the Planetary Base central hub that was always shut is an open doorway, like the others in there, and the two crates right behind it are gone. You could already walk through them.
 - New equipment: the Garden Bed, a long, low bed with tomatoes, potatoes and kale. It goes wherever you put it: on the floor, a wall or a ceiling of any cabin, under a dome, and also outside (it's in the VAB's list under Utility). Beds in a row join up into a farm. With USI Life Support each one makes Supplies for two fifths of a kerbal. Needs Near Future Props.
 - The workshop desk, gardens, fish tanks and lab benches always stand upright now. Pointing at a wall, or at one of the pipes and ridges on a dome's floor, used to lay them on their side. R and T still tip them if you want that.
+- Lights you put in a cabin shine in there: the ones from the Lights tab, and the ship's own spotlights, dome lights and strip lights, which are in that tab too now. They also light up the floor under a dome. The lights key (U) switches them all on and off while you walk around, and a right click on one opens its menu, with a switch, its colour and blinking. They use a little power. Lamps you placed before this version get all that by themselves.
+- The second door inside the greenhouse dome opens onto the walkway. From the room there was a wall in its frame.
+- Under a dome, cabins outside of it don't show through the sides without a door any more.
 - Typing a C in the builder's search box doesn't send you back to your seat any more, and neither does C while you're building.
 
 ## 0.14.3

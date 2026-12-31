@@ -74,6 +74,8 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 
 **Equipment** (the tab with the funds sign) really works: batteries, fuel cells, tanks, life support, freezers and more. Each one is the real part, so it has its cost and weight. Right-click it while you're inside to open its menu; the mouse is free until you close it. Anywhere else a right click grabs the mouse to look around, and the next one frees it. Tab does that too, whatever you point at. Get in and out of a freezer with Y, like a seat. In flight it has to be built by an engineer, from MaterialKits and SpecializedParts (with MKS) or RocketParts (with Extraplanetary Launchpads).
 
+**Lights** shine where you put them, also under a dome: the lamps in the Lights tab, and the ship's own spotlights and strip lights next to them. U switches them all on and off while you walk around; right-click one for its own switch, its colour and blinking. They use a little power.
+
 **For testing**, two buttons on the right while you build in flight: Instabuild makes everything free and finishes it at once, Bankroll only makes the materials free. Don't want to be tempted? Take them away in the game's Difficulty Options, FreeBuild tab. That's for each save.
 
 **Gardens, fish tanks, labs and workshops** come in two kinds. Some stand on the floor, also under the domes of Station Parts. The Garden Bed goes on anything, also outside: look under Utility in the VAB. Put a few in a row for a farm. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.

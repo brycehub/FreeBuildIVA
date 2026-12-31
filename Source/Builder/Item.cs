@@ -114,7 +114,7 @@ namespace FreeBuildIVA.Builder
 		public void Equip(Device device)
 		{
 			Device = device;
-			if (!device.IsBuilt) Body.gameObject.AddComponent<Site>().Device = device;
+			if (!device.IsBuilt && !Lamp.IsSwitch(device)) Body.gameObject.AddComponent<Site>().Device = device;
 		}
 
 		public Vector3 Center { get { return Body.TransformPoint(Bounds.center); } }

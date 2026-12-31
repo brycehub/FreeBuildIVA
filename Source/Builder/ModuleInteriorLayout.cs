@@ -171,6 +171,7 @@ namespace FreeBuildIVA.Builder
 		{
 			if (!HighLogic.LoadedSceneIsFlight || vessel == null || !vessel.loaded || Time.unscaledTime < nextWork) return;
 			nextWork = Time.unscaledTime + 0.2f;
+			if (!vessel.packed) foreach (Change site in Sites.ToArray()) if (Lamp.IsSwitch(site.Device)) Connect(site);
 			if (Sites.Count == 0)
 			{
 				lastWork = 0;
@@ -198,8 +199,19 @@ namespace FreeBuildIVA.Builder
 			if (Sites.Count > 0) building = Names.OfSource(Sites[0].Item) + " " + (Sites[0].Device.Done * 100).ToString("0") + "%" + (Waiting == null ? "" : ", " + Waiting);
 		}
 
+		// A lamp costs nothing and nobody has to work for it, but its switch is a part, and those only come once the ship moves normally
+		void Connect(Change site)
+		{
+			sites.Remove(site);
+			if (site.Device.Info == null) return;
+			site.Device.Done = 1;
+			try { site.Device.Real = Devices.Finish(site.Device, site, this); }
+			catch (System.Exception error) { Debug.LogError("[FreeBuildIVA] a lamp has no switch: " + error); }
+		}
+
 		void Work(Change site, double hours)
 		{
+			if (Lamp.IsSwitch(site.Device)) return;
 			Device device = site.Device;
 			AvailablePart info = device.Info;
 			if (info == null) return;
@@ -258,10 +270,18 @@ namespace FreeBuildIVA.Builder
 			for (int i = 0; i < buttons.Count; ++i)
 			{
 				bool isUsed = i < shown.Count;
-				buttons[i].active = buttons[i].guiActive = buttons[i].guiActiveEditor = isUsed;
-				if (isUsed) buttons[i].guiName = shown[i].partInfo.title;
+				bool isLamp = isUsed && shown[i].partInfo.name == Lamp.SwitchPart; // in flight you click on the lamp itself, and there can be a lot of them
+				buttons[i].active = buttons[i].guiActiveEditor = isUsed;
+				buttons[i].guiActive = isUsed && !isLamp;
+				if (isUsed) buttons[i].guiName = isLamp ? NameOfLamp(ModuleCabinDevice.On(shown[i]).inside) : shown[i].partInfo.title;
 			}
 			MonoUtilities.RefreshPartContextWindow(part);
+		}
+
+		string NameOfLamp(string id)
+		{
+			foreach (Layout layout in InUse) foreach (Change change in layout.Changes) if (change.Device != null && change.Device.Id == id) return Names.OfSource(change.Item);
+			return "Lamp";
 		}
 
 		void UpdateCrewCapacity()

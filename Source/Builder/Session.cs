@@ -1301,7 +1301,7 @@ namespace FreeBuildIVA.Builder
 			Item item = hand.Room.Add(hand.Entry.Source, sit, false);
 			if (item == null) { panel.Say("That one doesn't work here, sorry"); return null; }
 			item.Put(pose);
-			if (hand.Entry.IsDevice) item.Equip(hand.Item != null && hand.Item.Device != null && !step.HasDevice(hand.Item.Device) ? hand.Item.Device : Device.For(hand.Entry.Source, stage.IsHangar));
+			if (hand.Entry.IsDevice || Lamp.IsLamp(hand.Entry.Source)) item.Equip(hand.Item != null && hand.Item.Device != null && !step.HasDevice(hand.Item.Device) ? hand.Item.Device : Device.For(hand.Entry.Source, stage.IsHangar));
 			MakePicks(item);
 			if (sit != null && hand.Room.IsCore) panel.Say("Nobody can sit in the core, so this one is only for show");
 			Pose gone = pose;
@@ -1459,7 +1459,7 @@ namespace FreeBuildIVA.Builder
 		public void Resize(int way)
 		{
 			if (ShapeInUse != null) { Stretch(way, way); return; }
-			if ((hand != null && hand.Entry.IsDevice) || (hand == null && chosen != null && chosen.Device != null)) { panel.Say("That comes in one size"); return; }
+			if ((hand != null && hand.Entry.IsDevice) || (hand == null && chosen != null && chosen.Device != null && !Lamp.IsSwitch(chosen.Device))) { panel.Say("That comes in one size"); return; }
 			float times = way > 0 ? 1.1f : 1 / 1.1f;
 			if (hand != null) hand.Scale = Tidy(hand.Scale * times);
 			else if (chosen != null) Change(pose => { pose.Scale = Tidy(pose.Scale * times); return pose; });

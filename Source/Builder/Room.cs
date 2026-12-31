@@ -354,7 +354,7 @@ namespace FreeBuildIVA.Builder
 			return false;
 		}
 
-		static InternalProp PropAbove(Transform from, Transform stop)
+		public static InternalProp PropAbove(Transform from, Transform stop)
 		{
 			for (Transform t = from; t != null && t != stop; t = t.parent)
 			{
@@ -873,6 +873,7 @@ namespace FreeBuildIVA.Builder
 			if (sit != null && !IsCore) AddSeat(item, sit, IsLive && !forShow); // the game only knows about seats in the ring
 			if (IsLive && !forShow && !isLoading) body.GetComponent<InternalProp>().OnAwake(); // while loading, the game does this
 			Items.Add(item);
+			Lamp.Put(item);
 			return item;
 		}
 

@@ -56,9 +56,20 @@ namespace FreeBuildIVA.Builder
 			}
 		}
 
+		public static bool HasLamps
+		{
+			get
+			{
+				Part part = FreeIva.FreeIva.CurrentPart;
+				if (part != null) foreach (Part child in part.children) if (ModuleCabinDevice.IsHidden(child) && child.FindModuleImplementing<ModuleLight>() != null) return true;
+				return false;
+			}
+		}
+
 		void Update()
 		{
 			MouseKey.Update();
+			if (Session.Current == null && IsWalking && !FlightDriver.Pause) Lamp.CheckKey();
 			if (Input.GetKeyDown(Settings.OpenKey) && CanOpen && !Typing.IsOn) Open();
 		}
 
@@ -73,7 +84,7 @@ namespace FreeBuildIVA.Builder
 	static class ControlsBox
 	{
 		static string after, looking;
-		static bool isShown, hasDevices, hasMouseKey;
+		static bool isShown, hasDevices, hasLamps, hasMouseKey;
 
 		static void Prefix(string displayText, ref object __1)
 		{
@@ -86,10 +97,11 @@ namespace FreeBuildIVA.Builder
 			if (after == null) after = KSP.Localization.Localizer.Format("#FreeIVA_Tutorial_ReturnSeat");
 			if (displayText != after) return;
 			// has to be the same for both rounds a window is drawn in
-			if (Event.current.type == EventType.Layout) { isShown = InsideMenu.CanOpen; hasDevices = Session.Current == null && InsideMenu.HasDevices; hasMouseKey = MouseKey.IsUsed; }
+			if (Event.current.type == EventType.Layout) { isShown = InsideMenu.CanOpen; hasDevices = Session.Current == null && InsideMenu.HasDevices; hasLamps = Session.Current == null && InsideMenu.HasLamps; hasMouseKey = MouseKey.IsUsed; }
 			if (hasMouseKey) GuiUtils.label("Grab or free the mouse", Settings.MouseKey);
 			if (isShown) GuiUtils.label("Edit interior", Settings.OpenKey);
 			if (hasDevices) GuiUtils.label("Equipment menu", "Right Click");
+			if (hasLamps) GuiUtils.label("Lights", GameSettings.HEADLIGHT_TOGGLE.primary.code);
 		}
 	}
 }

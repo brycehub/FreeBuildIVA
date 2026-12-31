@@ -61,7 +61,7 @@ namespace FreeBuildIVA.Builder
 			if (part == null) return;
 			foreach (Renderer renderer in part.GetComponentsInChildren<Renderer>(true)) if (IsOwn(renderer) && renderer.enabled) renderer.enabled = false;
 			foreach (Collider collider in part.GetComponentsInChildren<Collider>(true)) if (IsOwn(collider) && collider.enabled) collider.enabled = false;
-			foreach (Light light in part.GetComponentsInChildren<Light>(true)) if (IsOwn(light) && light.enabled) light.enabled = false;
+			foreach (Light light in part.GetComponentsInChildren<Light>(true)) if (IsOwn(light)) Lamp.Dim(light); // (what's in the cabin goes by whether it's on)
 		}
 
 		// Parts hang inside each other's transforms
@@ -84,7 +84,9 @@ namespace FreeBuildIVA.Builder
 		public override void OnStartFinished(StartState state)
 		{
 			base.OnStartFinished(state);
-			if (IsInside) Hide();
+			if (!IsInside) return;
+			Hide();
+			Lamp.ShowColours(part);
 		}
 
 		void ShowButtons()

@@ -7,8 +7,8 @@ namespace FreeBuildIVA.Builder
 	// Which of the installed parts can do their work inside a cabin
 	public static class DeviceParts
 	{
-		public const string Battery = "Battery", Power = "Power", Tank = "Tank", LifeSupport = "Life support", Freezer = "Freezer", Storage = "Storage", Control = "Control", Science = "Science", Workshop = "Workshop";
-		static readonly string[] order = { Battery, Power, Tank, LifeSupport, Freezer, Workshop, Storage, Science, Control };
+		public const string Battery = "Battery", Power = "Power", Tank = "Tank", LifeSupport = "Life support", Freezer = "Freezer", Storage = "Storage", Control = "Control", Science = "Science", Workshop = "Workshop", Light = "Light";
+		static readonly string[] order = { Battery, Power, Tank, LifeSupport, Freezer, Workshop, Storage, Science, Control, Light };
 
 		const float Longest = 2, Widest = 1.4f; // metres
 
@@ -18,7 +18,8 @@ namespace FreeBuildIVA.Builder
 			{ "DeepFreezer", Freezer }, { "USILS_", LifeSupport }, { "ModuleLifeSupport", LifeSupport }, { "ModuleHabitation", LifeSupport }, { "USI_SwappableBay", LifeSupport }, { "USI_Converter", LifeSupport },
 			{ "DischargeCapacitor", Battery }, { "ModuleGenerator", Power }, { "FissionGenerator", Power }, { "ModuleRadioisotopeGenerator", Power }, { "WBIModulePowerUnitConverter", Power }, { "ModuleResourceConverter", Power }, { "ModuleKPBSConverter", Power }, { "ModuleSystemHeatConverter", Power }, { "ModuleSystemHeatFissionReactor", Power },
 			{ "ELWorkshop", Workshop }, { "ELConverter", Workshop }, { "ModuleScienceLab", Science }, { "ModuleScienceContainer", Science },
-			{ "ModuleCommand", Control }, { "kOSProcessor", Control }, { "ModuleReactionWheel", Control }, { "ModuleInventoryPart", Storage }, { "ModuleKISInventory", Storage }
+			{ "ModuleCommand", Control }, { "kOSProcessor", Control }, { "ModuleReactionWheel", Control }, { "ModuleInventoryPart", Storage }, { "ModuleKISInventory", Storage },
+			{ "ModuleLight", Light }
 		};
 
 		// These have to be outside, or are the ship itself
@@ -44,6 +45,7 @@ namespace FreeBuildIVA.Builder
 			Settings.Load();
 			all.Clear();
 			Borrowed.Prepare();
+			Lamp.Prepare();
 			foreach (AvailablePart info in PartLoader.LoadedPartsList)
 			{
 				try
@@ -57,6 +59,7 @@ namespace FreeBuildIVA.Builder
 					if (sides[2] > Longest || sides[1] > Widest || sides[2] < ShipParts.Smallest) continue;
 					Entry entry = ShipParts.Describe(info, bounds, Device.Prefix, Catalog.Equipment);
 					entry.Kind = kind;
+					if (kind == Light) entry.Category = Catalog.Lights;
 					if (IsFloorKind(info)) entry.Sticks = false; // it stands upright, also with its back to a wall
 					entry.GoesBeside = IsOurs(info) && entry.Sticks && entry.Up.y > 0.5f;
 					BoxCollider box = entry.GoesBeside ? info.partPrefab.GetComponentInChildren<BoxCollider>(true) : null;
@@ -95,7 +98,7 @@ namespace FreeBuildIVA.Builder
 			bool isMadeForCabins = prefab.FindModuleImplementing<ModuleCabinDevice>() != null; // see Equipment.cfg
 			// without a category it's either an old part that's only there for old ships, or one that another mod sorts by its tags
 			if (!isMadeForCabins && info.category == PartCategories.none && (info.tags == null || info.tags.IndexOf("cck", StringComparison.OrdinalIgnoreCase) < 0)) return null;
-			if (info.name.StartsWith("kerbalEVA", StringComparison.Ordinal) || IsUnwanted(info.name) || prefab is CompoundPart) return null;
+			if (info.name.StartsWith("kerbalEVA", StringComparison.Ordinal) || IsUnwanted(info.name) || prefab is CompoundPart || info.name == Lamp.SwitchPart) return null;
 
 			string kind = null;
 			int best = int.MaxValue;
