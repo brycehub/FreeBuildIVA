@@ -26,7 +26,7 @@ With [CKAN](https://github.com/KSP-CKAN/CKAN), install FreeIva and Harmony 2. Mo
 
 Not needed, but FreeBuildIVA does more with them:
 
-- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place. The labs, gardens and fish tanks need Near Future Props.
+- [Near Future Props](https://github.com/post-kerbin-mining-corporation/NearFutureProps) and [HabTechProps](https://github.com/benjee10/HabTechProps): many more seats, racks and other things to place. The labs, gardens and fish tanks need Near Future Props, and the workshop desks look a lot better with it.
 - [Station Parts Expansion Redux](https://github.com/post-kerbin-mining-corporation/StationPartsExpansionRedux) with its interiors: centrifuges to furnish, and the fish for the fish tanks
 - [USI Life Support](https://github.com/UmbraSpaceIndustries/USI-LS): the gardens and fish tanks make food
 - [DeepFreeze](https://github.com/linuxgurugamer/DeepFreeze): freezers for the crew, and the Compact Cryopod
@@ -78,7 +78,7 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 
 **For testing**, two buttons on the right while you build in flight: Instabuild makes everything free and finishes it at once, Bankroll only makes the materials free. Don't want to be tempted? Take them away in the game's Difficulty Options, FreeBuild tab. That's for each save.
 
-**Gardens, fish tanks, labs and workshops** come in two kinds. Some stand on the floor, also under the domes of Station Parts. The Garden Bed goes on anything, also outside: look under Utility in the VAB. Put a few in a row for a farm. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
+**Gardens, fish tanks, labs and workshops** come in two kinds. Some stand on the floor, also under the domes of Station Parts. The Garden Bed goes on anything, also outside: look under Utility in the VAB. Put a few in a row for a farm. The Wall ones are closed boxes and racks for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
 
 **Workshop desks** are for Extraplanetary Launchpads. One kerbal of the cabin works at each desk, and all launch pads and docks of the ship or base build faster, like with a big workshop. Engineers are the best at it. Who's at work is in the desk's menu. There you also start making what the pads build from: RocketParts out of Metal. With MKS that's MaterialKits (out of Metals, Chemicals and Polymers) and SpecializedParts (out of Silicon and RefinedExotics).
 

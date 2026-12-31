@@ -26,6 +26,10 @@ namespace FreeBuildIVA.Builder
 		[KSPField(guiName = "At work")]
 		public string atWork = "";
 
+		// Props have nothing to click on or bump into. A part that also goes outside gets a box of this size around it, standing on its origin
+		[KSPField]
+		public Vector3 box;
+
 		public bool IsBorrowed { get { return !string.IsNullOrEmpty(pieces); } }
 
 		public bool IsInside { get { return !string.IsNullOrEmpty(inside); } }
@@ -70,7 +74,13 @@ namespace FreeBuildIVA.Builder
 		public override void OnLoad(ConfigNode node)
 		{
 			base.OnLoad(node);
-			if (HighLogic.LoadedScene != GameScenes.LOADING) Tuck();
+			if (HighLogic.LoadedScene != GameScenes.LOADING) { Tuck(); return; }
+			Transform model = part.transform.Find("model");
+			if (box == Vector3.zero || model == null || model.GetComponentInChildren<Collider>(true) != null) return;
+			BoxCollider made = new GameObject("box").AddComponent<BoxCollider>();
+			made.transform.SetParent(model, false);
+			made.center = Vector3.up * box.y / 2;
+			made.size = box;
 		}
 
 		public override void OnStart(StartState state)

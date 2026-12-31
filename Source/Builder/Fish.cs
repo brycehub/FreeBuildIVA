@@ -32,12 +32,37 @@ namespace FreeBuildIVA.Builder
 			if (home == null) return;
 			Fish fish = body.AddComponent<Fish>();
 			fish.water = new Bounds(module.waterCenter, module.waterSize);
+			fish.Pour();
 			Random dice = new Random(7);
 			foreach (string one in module.fish.Split(','))
 			{
 				try { fish.Add(home, one.Trim(), dice); }
 				catch (Exception error) { Debug.LogWarning("[FreeBuildIVA] no " + one.Trim() + ": " + error.Message); }
 			}
+		}
+
+		static Material wet;
+
+		void Pour()
+		{
+			if (wet == null)
+			{
+				Texture2D blue = new Texture2D(1, 1) { name = "FreeBuildIVA water" };
+				blue.SetPixel(0, 0, new Color(0.25f, 0.65f, 0.72f, 0.45f));
+				blue.Apply();
+				wet = new Material(Shader.Find("KSP/Alpha/Translucent")) { name = "FreeBuildIVA water", mainTexture = blue };
+				wet.renderQueue -= 1; // it's behind the glass
+			}
+			GameObject self = GameObject.CreatePrimitive(PrimitiveType.Cube);
+			DestroyImmediate(self.GetComponent<Collider>());
+			self.name = "FreeBuildIVA water";
+			self.layer = gameObject.layer;
+			self.transform.SetParent(transform, false);
+			self.transform.localPosition = water.center;
+			self.transform.localScale = water.size;
+			MeshRenderer look = self.GetComponent<MeshRenderer>();
+			look.sharedMaterial = wet;
+			look.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
 		}
 
 		// "FishCarp1 0.4": which one, and its size
