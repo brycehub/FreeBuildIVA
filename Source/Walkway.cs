@@ -8,6 +8,8 @@ namespace FreeBuildIVA
 {
 	static partial class Domes
 	{
+		public const string GroundName = "InteriorBuilder ground";
+
 		// Everything of the part you can point at from inside, one after the other: there's a lot of it. They go with the cabin.
 		public static IEnumerable<GameObject> Ground(InternalModel model, Part part)
 		{
@@ -20,7 +22,7 @@ namespace FreeBuildIVA
 				if (!renderer.enabled || filter == null || filter.sharedMesh == null || !filter.sharedMesh.isReadable || renderer.name == ChairOutside || IsPlant(filter) || renderer.GetComponentInParent<Part>() != part) continue;
 				Mesh mesh = WithDoors(model, filter, part);
 				if (mesh == null || mesh.vertexCount < 3 || !mesh.isReadable) continue;
-				GameObject ground = new GameObject("InteriorBuilder ground");
+				GameObject ground = new GameObject(GroundName);
 				ground.transform.SetParent(model.transform, false);
 				Matrix4x4 place = Matrix4x4.Rotate(Quaternion.Inverse(toPart)) * Within(filter.transform, part.transform);
 				ground.transform.localPosition = place.GetColumn(3);

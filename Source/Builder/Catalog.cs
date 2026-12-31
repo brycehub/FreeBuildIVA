@@ -17,6 +17,7 @@ namespace FreeBuildIVA.Builder
 		public Bounds Bounds;
 		public Vector3 Up = Vector3.up, Front = Vector3.forward; // in the object's own space. Up points away from what it stands on.
 		public bool Sticks; // flat things lie against a wall, others stay upright
+		public bool GoesBeside; // it sticks, but next to other furniture it stands on the floor, so that you can make a row
 		public Texture2D Icon;
 		public Vector3 Outside; // where its surfaces point on average: a poster has one side, a box has none
 		public Quaternion Tip = Quaternion.identity; // how the player last tipped it

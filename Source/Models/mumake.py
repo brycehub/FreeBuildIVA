@@ -53,7 +53,7 @@ def rock(p,c,r,seed): # a lumpy stone, half in the gravel
             p.face(pts,[cell('rock',j/8,a/4),cell('rock',j/8,(a+1)/4),cell('rock',(j+1)/8,(a+1)/4),cell('rock',(j+1)/8,a/4)][:len(pts)])
 def sheet(p,half,a,b,c,d): # glass or water, in the small texture
     u=.25 if half=='glass' else .75; p.face([a,b,c,d],[(u,.5)]*4)
-def write(path,name,parts,atlas='green'):
+def write(path,name,parts,atlas='green',solid=None): # solid: (size, middle) of a box you can bump into, for what also stands outside a cabin
     MATS=[('fbi '+atlas,'KSP/Specular',0),('fbi light' if atlas=='green' else 'fbi '+atlas+' light','KSP/Unlit',0),('fbi glass','KSP/Alpha/Translucent Specular',1)]
     def node(n,body): return s(n)+f(0,0,0, 0,0,0,1, 1,1,1)+body
     def mesh(p):
@@ -63,6 +63,7 @@ def write(path,name,parts,atlas='green'):
         return b+i(18)+b''.join(f(*t) for t in tan)+i(19,len(p.t))+i(*p.t)+i(22)
     body=b''
     for p in parts: body+=i(0)+node(p.name,i(24)+s('Untagged')+i(0)+i(7)+mesh(p)+i(8)+bytes([1,1])+i(1,p.mat)+i(1))
+    if solid: body+=i(0)+node('collider',i(24)+s('Untagged')+i(0)+i(28)+bytes([0])+f(*solid[0])+f(*solid[1])+i(1))
     mats=[MATS[k] for k in range(max(p.mat for p in parts)+1)] # KSP trips over materials that nothing uses
     m=i(10,len(mats))
     for n,sh,tex in mats:
@@ -91,6 +92,31 @@ def garden():
     tube(p,'rubber',(-W+.04,y+.012,.0),(W-.04,y+.012,.0),.006,8); tube(p,'rubber',(-W+.04,y+.012,.0),(-W+.04,y+.012,-D+.02),.006,8); tube(p,'pipe',(-W+.04,y+.012,-D+.03),(-W+.04,h+.05,-D+.03),.007,8) # water for the plants
     box(p,'metal',(W-.16,.075,D),(W-.05,.145,D+.008),skip='b'); quad(p,'panel',(W-.055,.08,D+.0085),(W-.055,.14,D+.0085),(W-.155,.14,D+.0085),(W-.155,.08,D+.0085))
     lamp(p,l,h,.585); return [p,l]
+BED=(.5,.2,.115) # half as long, half as wide, how high
+def gardenbed(): # long and low, its ends are flush so that a row of them looks like one bed
+    p=Part('garden bed',0); w,d,h=BED; r=.02; y=h-.03
+    box(p,'wood',(-w,.0,-d),(w,h,d),skip='td',size=.36)
+    for a,b in (((-w,-d),(w,-d+r)),((-w,d-r),(w,d)),((-w,-d+r),(-w+r,d-r)),((w-r,-d+r),(w,d-r))): tiles(p,'wood',(a[0],h,a[1]),(b[0]-a[0],0,0),(0,0,b[1]-a[1]),.36)
+    tiles(p,'wood',(w-r,y,-d+r),(-(2*w-2*r),0,0),(0,h-y,0),.36); tiles(p,'wood',(-w+r,y,d-r),(2*w-2*r,0,0),(0,h-y,0),.36); tiles(p,'wood',(-w+r,y,-d+r),(0,0,2*d-2*r),(0,h-y,0),.36); tiles(p,'wood',(w-r,y,d-r),(0,0,-(2*d-2*r)),(0,h-y,0),.36)
+    tiles(p,'soil',(-w+r,y,-d+r),(2*w-2*r,0,0),(0,0,2*d-2*r),.24)
+    for z in (-.09,.09): # two ridges of soil, a bit uneven, with a hose along each
+        import random; q=random.Random(int(z*1000)); n=12; x0,x1=-w+r+.012,w-r-.012; step=(x1-x0)/n; top=[y+.024+.007*q.random() for k in range(n+1)]; mid=[z+.008*(q.random()-.5) for k in range(n+1)]; a,b=.075,.034
+        ring=lambda k: [(x0+step*k,y,z+a),(x0+step*k,top[k],mid[k]+b),(x0+step*k,top[k],mid[k]-b),(x0+step*k,y,z-a)]
+        for k in range(n):
+            m,o=ring(k),ring(k+1); u0,u1=(k%3)/3,(k%3+1)/3
+            for j,(v0,v1) in enumerate(((0,.3),(.3,.6),(.6,.9))): p.face([m[j],o[j],o[j+1],m[j+1]],[cell('soil',u0,v0),cell('soil',u1,v0),cell('soil',u1,v1),cell('soil',u0,v1)])
+        for e,k in ((0,0),(1,n)): m=ring(k); m=m if e==0 else m[::-1]; p.face(m,[cell('soil',0,0),cell('soil',.2,.2),cell('soil',.5,.2),cell('soil',.7,0)])
+        c=-1 if z<0 else 1; tube(p,'rubber',(-w+r,y+.03,z-c*.045),(w-r,y+.03,z-c*.045),.0055,8)
+        for k in range(5): tube(p,'pipe',(-.4+.2*k,y+.0355,z-c*.045),(-.4+.2*k,y+.042,z-c*.045),.004,6)
+    tube(p,'rubber',(-w+r+.006,y+.03,-.045),(-w+r+.006,y+.03,.045),.0055,8)
+    for x in (-w,-.015,w-.03): # posts that hold the planks
+        for z,f in ((-d-.012,'f'),(d,'b')): box(p,'wood',(x,0,z),(x+.03,h+.006,z+.012),skip=f,size=.36)
+    for x in (-w,w-.03):
+        for z in (-d-.006,d+.006):
+            for k in (.03,.085): turn(p,'pipe',(x+.015,k,z*1.0+(.006 if z>0 else -.006)),(0,0,1 if z>0 else -1),[(0,.0055),(.002,.0055),(.002,0)],8)
+    for x,z in ((-.455,-.02),(.03,-.02),(-.455,.165)): # what grows where
+        tube(p,'metal',(x,y,z),(x,y+.075,z),.003,6); box(p,'white',(x-.022,y+.055,z+.002),(x+.022,y+.095,z+.006)); quad(p,'label',(x+.02,y+.057,z+.0065),(x+.02,y+.093,z+.0065),(x-.02,y+.093,z+.0065),(x-.02,y+.057,z+.0065))
+    return [p]
 def aquaponics():
     p,l,g=Part('aquaponics',0),Part('aquaponics lamp',1),Part('aquaponics glass',2); foot,rim=.035,.265; e=.008
     box(p,'metal',(-W,0,-D),(W,foot,D))
@@ -283,5 +309,5 @@ def wallshop():
     return [p,l,g]
 if __name__=='__main__':
     write(sys.argv[1]+'/fbi-desk.mu','fbi-desk',desk(),'shop'); write(sys.argv[1]+'/fbi-wall-workshop.mu','fbi-wall-workshop',wallshop(),'shop'); use('green')
-    write(sys.argv[1]+'/fbi-garden.mu','fbi-garden',garden()); write(sys.argv[1]+'/fbi-aquaponics.mu','fbi-aquaponics',aquaponics())
+    write(sys.argv[1]+'/fbi-garden.mu','fbi-garden',garden()); w,d,h=BED; write(sys.argv[1]+'/fbi-garden-bed.mu','fbi-garden-bed',gardenbed(),solid=((2*w,h,2*d),(0,h/2,0))); write(sys.argv[1]+'/fbi-aquaponics.mu','fbi-aquaponics',aquaponics())
     write(sys.argv[1]+'/fbi-wall-garden.mu','fbi-wall-garden',wallgarden()); write(sys.argv[1]+'/fbi-wall-aquaponics.mu','fbi-wall-aquaponics',wallaquaponics()); write(sys.argv[1]+'/fbi-wall-lab.mu','fbi-wall-lab',walllab())

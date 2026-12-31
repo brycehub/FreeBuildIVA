@@ -892,12 +892,14 @@ namespace FreeBuildIVA.Builder
 			Room room;
 			if (!surfaces.TryGetValue(hit.collider, out room) || room.Model == null) return;
 			hand.Room = room;
+			hit = PastLowThings(room, hit);
 			room.Level = LevelAt(room, hit.point, hit.normal, IsLoose(hit.collider));
 			Vector3 point = room.ToLevel(hit.point), normal = room.WayToLevel(hit.normal).normalized, up = room.Up;
 			Vector3 axis = Room.NearestAxis(normal);
 			if (Snap && Vector3.Angle(normal, axis) < 14) normal = axis;
 			if (hand.Shape != null && !hand.Shape.IsFlag) { RestStructure(room, point, normal); return; }
-			bool sticks = hand.Entry.Sticks;
+			bool isBeside = hand.Entry.GoesBeside && Under(hit) != null && Mathf.Abs(Vector3.Dot(normal, up)) < 0.7f;
+			bool sticks = hand.Entry.Sticks && !isBeside;
 			// cabinets turn their back to a wall; seats keep facing forward, and so does anything next to other furniture
 			bool isUpright = !sticks && (hand.Entry.IsSeat || Under(hit) != null) && Mathf.Abs(Vector3.Dot(normal, up)) < 0.7f;
 			Quaternion rotation = Facing(room, isUpright ? up : normal, sticks) * hand.Turn;
@@ -920,7 +922,7 @@ namespace FreeBuildIVA.Builder
 				Vector3 middle = position + center;
 				float half = Vector3.Dot(middle, up) - (Vector3.Dot(position, up) + Lowest(rotation, up));
 				RaycastHit floor;
-				if (Physics.Raycast(room.ToWorld(middle), room.WayToWorld(-up), out floor, hand.Entry.IsSeat ? 3 : half, 1 << PickLayer)) position += up * (half - floor.distance + (hand.Entry.IsSeat ? hand.Lift : 0) + 0.002f);
+				if (Physics.Raycast(room.ToWorld(middle), room.WayToWorld(-up), out floor, hand.Entry.IsSeat || isBeside ? 3 : half, 1 << PickLayer)) position += up * (half - floor.distance + (hand.Entry.IsSeat ? hand.Lift : 0) + 0.002f);
 			}
 
 			hand.Pose = new Pose { Position = position, Rotation = rotation, Scale = hand.Scale };
@@ -928,6 +930,21 @@ namespace FreeBuildIVA.Builder
 			hand.HasTwin = false;
 			if (Mirror && hand.Item == null) MakeTwinPose(room, position + center);
 			PlaceHand(room);
+		}
+
+		// The floor under a dome is full of pipes and ridges. Pointing at the side of one means the floor next to it: nothing hangs on a thing that low.
+		RaycastHit PastLowThings(Room room, RaycastHit hit)
+		{
+			const float low = 0.22f;
+			if (hit.collider.name != Domes.GroundName) return hit;
+			Vector3 up = room.WayToWorld(room.Up).normalized;
+			if (Mathf.Abs(Vector3.Dot(hit.normal, up)) > 0.7f) return hit;
+			Vector3 off = Vector3.ProjectOnPlane(hit.normal, up).normalized;
+			RaycastHit other;
+			if (Physics.Raycast(hit.point + off * 0.08f + up * low, -off, out other, 0.3f, 1 << PickLayer)) return hit; // it goes on upwards: a wall
+			if (!Physics.Raycast(hit.point + off * 0.03f + up * 0.05f, -up, out other, low + 0.1f, 1 << PickLayer) || Vector3.Dot(other.normal, up) < 0.7f) return hit;
+			Room below;
+			return surfaces.TryGetValue(other.collider, out below) && below == room ? other : hit;
 		}
 
 		// From how it would stand at the ring's lowest point to where it goes

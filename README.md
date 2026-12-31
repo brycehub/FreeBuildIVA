@@ -76,7 +76,7 @@ You move around like in FreeIva: right mouse to look, WASD to walk, F for doors.
 
 **For testing**, two buttons on the right while you build in flight: Instabuild makes everything free and finishes it at once, Bankroll only makes the materials free. Don't want to be tempted? Take them away in the game's Difficulty Options, FreeBuild tab. That's for each save.
 
-**Gardens, fish tanks, labs and workshops** come in two kinds. Some stand on the floor. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
+**Gardens, fish tanks, labs and workshops** come in two kinds. Some stand on the floor, also under the domes of Station Parts. The Garden Bed goes on anything, also outside: look under Utility in the VAB. Put a few in a row for a farm. The Wall ones are closed cabinets for 0 G and for low cabins like those of spaceplanes: they hang on any side of the cabin.
 
 **Workshop desks** are for Extraplanetary Launchpads. One kerbal of the cabin works at each desk, and all launch pads and docks of the ship or base build faster, like with a big workshop. Engineers are the best at it. Who's at work is in the desk's menu. There you also start making what the pads build from: RocketParts out of Metal. With MKS that's MaterialKits (out of Metals, Chemicals and Polymers) and SpecializedParts (out of Silicon and RefinedExotics).
 

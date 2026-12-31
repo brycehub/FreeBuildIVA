@@ -80,7 +80,7 @@ namespace FreeBuildIVA.Builder
 
 		public static Entry EntryFor(AvailablePart info)
 		{
-			if (info == null || info.partPrefab == null || info.TechHidden || info.category == PartCategories.none || info.name.StartsWith("kerbalEVA", System.StringComparison.Ordinal)) return null;
+			if (info == null || info.partPrefab == null || DeviceParts.IsOurs(info) || info.TechHidden || info.category == PartCategories.none || info.name.StartsWith("kerbalEVA", System.StringComparison.Ordinal)) return null;
 			Bounds bounds;
 			if (!Measure(info, out bounds)) return null;
 			float longest = Mathf.Max(bounds.size.x, Mathf.Max(bounds.size.y, bounds.size.z));

@@ -57,6 +57,14 @@ namespace FreeBuildIVA.Builder
 					if (sides[2] > Longest || sides[1] > Widest || sides[2] < ShipParts.Smallest) continue;
 					Entry entry = ShipParts.Describe(info, bounds, Device.Prefix, Catalog.Equipment);
 					entry.Kind = kind;
+					if (IsFloorKind(info)) entry.Sticks = false; // it stands upright, also with its back to a wall
+					entry.GoesBeside = IsOurs(info) && entry.Sticks && entry.Up.y > 0.5f;
+					BoxCollider box = entry.GoesBeside ? info.partPrefab.GetComponentInChildren<BoxCollider>(true) : null;
+					if (box != null) // leaves may hang over the edge, a row still has to be flush
+					{
+						entry.Bounds.min = new Vector3(-box.size.x / 2, entry.Bounds.min.y, -box.size.z / 2);
+						entry.Bounds.max = new Vector3(box.size.x / 2, entry.Bounds.max.y, box.size.z / 2);
+					}
 					if (info.partPrefab.FindModuleImplementing<ModuleCabinDevice>() == null) info.partPrefab.AddModule("ModuleCabinDevice", true);
 					all[info.name] = entry;
 				}
@@ -64,6 +72,11 @@ namespace FreeBuildIVA.Builder
 			}
 			Debug.Log("[FreeBuildIVA] " + all.Count + " parts work inside a cabin");
 		}
+
+		// Made for cabins (Equipment.cfg), without a side that goes on walls. The game makes one up for those.
+		static bool IsFloorKind(AvailablePart info) { return IsOurs(info) && info.partConfig != null && !info.partConfig.HasValue("node_attach"); }
+
+		public static bool IsOurs(AvailablePart info) { return info.name.StartsWith("fbi", StringComparison.Ordinal); }
 
 		static bool IsUnwanted(string name)
 		{

@@ -21,6 +21,8 @@
 - You can put things down under a dome: on the floor, against the building and on its roof. The builder only knew the rooms before.
 - The Station Parts cultivation module (SDV-4 'Demeter') has solid walls when you look at its rooms from the walkway with the plants, and through its doors you see the room behind them instead of the ground outside.
 - The door in the Planetary Base central hub that was always shut is an open doorway, like the others in there, and the two crates right behind it are gone. You could already walk through them.
+- New equipment: the Garden Bed, a long, low bed with tomatoes, potatoes and kale. It goes wherever you put it: on the floor, a wall or a ceiling of any cabin, under a dome, and also outside (it's in the VAB's list under Utility). Beds in a row join up into a farm. With USI Life Support each one makes Supplies for two fifths of a kerbal. Needs Near Future Props.
+- The workshop desk, gardens, fish tanks and lab benches always stand upright now. Pointing at a wall, or at one of the pipes and ridges on a dome's floor, used to lay them on their side. R and T still tip them if you want that.
 - Typing a C in the builder's search box doesn't send you back to your seat any more, and neither does C while you're building.
 
 ## 0.14.3
