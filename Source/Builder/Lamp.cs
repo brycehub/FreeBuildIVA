@@ -291,6 +291,8 @@ namespace FreeBuildIVA.Builder
 					if (light != null) isAnyOn |= light.isOn;
 				}
 			}
+			// The game does nothing if the ship thinks its lights are that way already. A lamp built in flight is on without it knowing.
+			vessel.ActionGroups.groups[BaseAction.GetGroupIndex(KSPActionGroup.Light)] = isAnyOn;
 			vessel.ActionGroups.SetGroup(KSPActionGroup.Light, !isAnyOn);
 		}
 	}
