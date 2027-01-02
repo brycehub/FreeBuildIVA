@@ -84,9 +84,32 @@ namespace FreeBuildIVA
 		{
 			foreach (Skin skin in opened.Skins)
 			{
-				if (skin.Filter != null && skin.Filter.sharedMesh == skin.Cut) skin.Filter.sharedMesh = skin.Original;
+				PutBack(skin.Filter, skin.Original, skin.Cut);
 				UnityEngine.Object.Destroy(skin.Cut);
 			}
+		}
+
+		// Another mod may have asked for the part's mesh in the meantime. Unity gives it a copy and hangs that into the part as well,
+		// so it isn't the one I made any more, but it has the same hole.
+		internal static void PutBack(MeshFilter filter, Mesh original, Mesh cut)
+		{
+			if (filter == null || original == null) return;
+			Mesh now = filter.sharedMesh;
+			if (now != cut)
+			{
+				bool isCopy = IsCopy(now, cut);
+				Part part = filter.GetComponentInParent<Part>();
+				OpenDoorways.Log((isCopy ? "another mod made a copy of " : "another mod changed ") + filter.name + " of " + (part == null ? "a part" : part.name) + " while it was open" + (isCopy ? ", closed it all the same" : ", left it that way: " + (now == null ? "nothing" : now.name + " with " + now.vertexCount + " points, mine has " + (cut == null ? 0 : cut.vertexCount))));
+				if (!isCopy) return;
+			}
+			filter.sharedMesh = original;
+		}
+
+		static bool IsCopy(Mesh mesh, Mesh of)
+		{
+			if (mesh == null || of == null || mesh.vertexCount != of.vertexCount || mesh.subMeshCount != of.subMeshCount) return false;
+			for (int i = 0; i < of.subMeshCount; ++i) if (mesh.GetIndexCount(i) != of.GetIndexCount(i)) return false;
+			return true;
 		}
 
 		// ---- finding the caps ----

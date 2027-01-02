@@ -533,7 +533,7 @@ namespace FreeBuildIVA
 
 		static void PutBack(List<Skin> skins)
 		{
-			foreach (Skin skin in skins) if (skin.Filter != null && skin.Filter.sharedMesh == skin.Cut) skin.Filter.sharedMesh = skin.Original;
+			foreach (Skin skin in skins) OuterCaps.PutBack(skin.Filter, skin.Original, skin.Cut);
 		}
 
 		public static void CloseDoors()

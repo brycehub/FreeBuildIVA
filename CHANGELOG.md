@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.16.0
+
+- Cabins don't stay open at the end any more, seen from outside, after somebody was inside. If another mod made a copy of a part's shape in the meantime, the end wall didn't come back, and you could look right through the cabin. `KSP.log` says now when that happens. A cabin that is open already is whole again once the ship loads again.
+
 ## 0.15.0
 
 - Whole walls can only come out between the stock Mk2 cockpits and crew cabin, and between the Mk3 cockpit and passenger module. Those go together well. `wallRemovalBetween` in `Settings.cfg` lists them, and you can add your own.
