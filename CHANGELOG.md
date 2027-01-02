@@ -2,6 +2,9 @@
 
 ## 0.16.0
 
+- Three big gardens for the domes: the Garden Plot, two metres long, for one and a half kerbals; the Curved Garden, which follows the glass of a 5 m dome and fits between two doors; and the Garden Shelves, three layers with lamps over them. They need Near Future Props, like the other gardens, and fit in any cabin that has the room.
+- What you put under the glass of a 5 m Station Parts dome can be seen from outside now, on EVA and in the normal view, without anybody in the dome. Lamps under there shine outside as well.
+- When you take something out of a cabin or move it, you can walk where it was. In many cabins (all of Benjee's, for example) what you bump into is one invisible shape around the walls and the furniture together, and that stayed as it was. Put the thing back and you bump into it again.
 - Cabins don't stay open at the end any more, seen from outside, after somebody was inside. If another mod made a copy of a part's shape in the meantime, the end wall didn't come back, and you could look right through the cabin. `KSP.log` says now when that happens. A cabin that is open already is whole again once the ship loads again.
 
 ## 0.15.0

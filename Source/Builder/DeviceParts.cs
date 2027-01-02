@@ -56,7 +56,7 @@ namespace FreeBuildIVA.Builder
 					if (!ShipParts.Measure(info, out bounds)) continue;
 					float[] sides = { bounds.size.x, bounds.size.y, bounds.size.z };
 					Array.Sort(sides);
-					if (sides[2] > Longest || sides[1] > Widest || sides[2] < ShipParts.Smallest) continue;
+					if (!IsOurs(info) && (sides[2] > Longest || sides[1] > Widest) || sides[2] < ShipParts.Smallest) continue; // (the big gardens are for domes)
 					Entry entry = ShipParts.Describe(info, bounds, Device.Prefix, Catalog.Equipment);
 					entry.Kind = kind;
 					if (kind == Light) entry.Category = Catalog.Lights;

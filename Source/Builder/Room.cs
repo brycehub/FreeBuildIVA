@@ -13,7 +13,12 @@ namespace FreeBuildIVA.Builder
 	public class PieceTag : MonoBehaviour { }
 
 	// Lets a cabin's changes be found again from the cabin
-	public class RoomTag : MonoBehaviour { public Room Room; }
+	public class RoomTag : MonoBehaviour
+	{
+		public Room Room;
+
+		void LateUpdate() { if (Room != null) Room.Bumpers.Update(); }
+	}
 
 	// Where a kerbal sits on a seat, and how. Saved with every placed seat.
 	public class SitSpot
@@ -31,6 +36,10 @@ namespace FreeBuildIVA.Builder
 
 		public Part Part;
 		public InternalModel Model;
+		public readonly Bumpers Bumpers;
+
+		Room() { Bumpers = new Bumpers(this); }
+
 		public bool IsLive;
 		public Bounds? Annex; // a room of ours below the cabin
 		public float MirrorTurn, MirrorShift; // where the mirror line is: degrees from the usual one, and how far from the middle

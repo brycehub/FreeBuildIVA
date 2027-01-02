@@ -81,6 +81,7 @@ namespace FreeBuildIVA.Builder
 			Pack();
 			UpdateCrewCapacity();
 			Domes.ShowChairs(part);
+			Domes.ShowThings(part);
 		}
 
 		public override void OnLoad(ConfigNode node)
@@ -110,6 +111,7 @@ namespace FreeBuildIVA.Builder
 			Pack();
 			UpdateCrewCapacity();
 			Domes.ShowChairs(part);
+			Domes.ShowThings(part);
 		}
 
 		public override void OnStart(StartState state)
@@ -119,6 +121,7 @@ namespace FreeBuildIVA.Builder
 			UpdateCrewCapacity();
 			ShowDevices();
 			Domes.ShowChairs(part);
+			Domes.ShowThings(part);
 		}
 
 		// Early on it may not be known yet which interior was chosen. If just one was changed, it's that one.
@@ -236,6 +239,7 @@ namespace FreeBuildIVA.Builder
 			try { device.Real = Devices.Finish(device, site, this); }
 			catch (System.Exception error) { Debug.LogError("[FreeBuildIVA] couldn't finish " + device.PartName + ": " + error); }
 			ShowDevices();
+			Domes.ShowThings(part);
 			string news = info.title + " is ready";
 			if (Session.Current != null) Session.Current.Tell(news); else ScreenMessages.PostScreenMessage(news, 5, ScreenMessageStyle.UPPER_CENTER);
 		}

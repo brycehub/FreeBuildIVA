@@ -528,6 +528,7 @@ namespace FreeBuildIVA
 					skins.Add(new Skin { Filter = filter, Original = original, Cut = cut });
 				}
 				foreach (Transform chair in part.FindModelTransforms(ChairOutside)) chair.gameObject.SetActive(false);
+				HideThings(part, true);
 			}
 		}
 
@@ -541,7 +542,12 @@ namespace FreeBuildIVA
 			foreach (List<Skin> skins in open.Values) PutBack(skins);
 			List<Part> shown = new List<Part>(open.Keys);
 			open.Clear();
-			foreach (Part part in shown) if (part != null) ShowChairs(part);
+			foreach (Part part in shown)
+			{
+				if (part == null) continue;
+				ShowChairs(part);
+				HideThings(part, false);
+			}
 		}
 
 		// ---- sides that are switched off ----

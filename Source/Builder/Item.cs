@@ -81,7 +81,9 @@ namespace FreeBuildIVA.Builder
 			Body.localScale = baseScale * Scale;
 			Gone = pose.Gone;
 			if (Body.gameObject.activeSelf == Gone) Body.gameObject.SetActive(!Gone);
-			if (IsStock) Ladders.Follow(this);
+			if (!IsStock) return;
+			Ladders.Follow(this);
+			Room.Bumpers.Changed();
 		}
 
 		// From now on belts and sitting spots move with the body
